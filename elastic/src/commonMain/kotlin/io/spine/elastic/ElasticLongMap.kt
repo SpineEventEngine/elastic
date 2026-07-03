@@ -164,7 +164,7 @@ private const val GOLDEN: Long = -0x61C8864680B583EBL
  *        more tightly at the cost of more levels. Defaults to `0.1` (90 % load)
  * @param hasher the hash function applied to keys; defaults to [LongHasher.Default]
  */
-public class ElasticLongMap<V> public constructor(
+public class ElasticLongMap<V>(
     expectedSize: Int = 0,
     public val delta: Double = DEFAULT_DELTA,
     private val hasher: LongHasher = LongHasher.Default,

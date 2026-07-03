@@ -67,7 +67,7 @@ import io.spine.elastic.internal.Swar
  * @param hasher the hash function applied to keys; defaults to [IntHasher.Default]
  */
 @Suppress("TooManyFunctions") // The map's own API is eleven functions, one over the limit.
-public class IntLongMap public constructor(
+public class IntLongMap(
     expectedSize: Int = 0,
     public val absentValue: Long = 0L,
     private val hasher: IntHasher = IntHasher.Default,

@@ -114,7 +114,7 @@ import kotlin.concurrent.atomics.incrementAndFetch
  * @param hasher the hash function applied to keys; must be pure and thread-safe;
  *        defaults to [LongHasher.Default]
  */
-public class SingleWriterSwissLongMap<V> public constructor(
+public class SingleWriterSwissLongMap<V>(
     expectedSize: Int = 0,
     private val hasher: LongHasher = LongHasher.Default,
 ) : OpenAddressingLongMap<V> {

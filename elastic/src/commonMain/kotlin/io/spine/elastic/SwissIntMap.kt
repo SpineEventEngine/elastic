@@ -74,7 +74,7 @@ import io.spine.elastic.internal.Swar
  * @param hasher the hash function applied to keys; defaults to [IntHasher.Default]
  */
 @Suppress("TooManyFunctions") // The map's own API is ten functions; `asMutableMap` is the 11th.
-public class SwissIntMap<V> public constructor(
+public class SwissIntMap<V>(
     expectedSize: Int = 0,
     private val hasher: IntHasher = IntHasher.Default,
 ) : OpenAddressingIntMap<V> {

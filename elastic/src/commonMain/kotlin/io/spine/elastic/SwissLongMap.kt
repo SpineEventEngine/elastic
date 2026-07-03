@@ -75,7 +75,7 @@ import io.spine.elastic.internal.Swar
  * @param hasher the hash function applied to keys; defaults to [LongHasher.Default]
  */
 @Suppress("TooManyFunctions") // The map's own API is ten functions; `asMutableMap` is the 11th.
-public class SwissLongMap<V> public constructor(
+public class SwissLongMap<V>(
     expectedSize: Int = 0,
     private val hasher: LongHasher = LongHasher.Default,
 ) : OpenAddressingLongMap<V> {

@@ -149,7 +149,7 @@ private const val MAX_REBUILD_ATTEMPTS: Int = 4
  *        pack more tightly at the cost of more levels. Defaults to `0.1` (90 % load)
  * @param hasher the hash function applied to keys; defaults to [LongHasher.Default]
  */
-public class FunnelLongMap<V> public constructor(
+public class FunnelLongMap<V>(
     expectedSize: Int = 0,
     public val delta: Double = DEFAULT_DELTA,
     private val hasher: LongHasher = LongHasher.Default,
