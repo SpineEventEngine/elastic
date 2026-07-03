@@ -10,3 +10,5 @@ them. See [README.md](README.md) for the layout and write protocol.
 - [detekt thresholds](detekt-thresholds.md) — effective detekt limits (11 functions/class, 60-line methods, complexity 15, ReturnCount 2, …).
 - [Lincheck & Native test gotchas](lincheck-and-native-test-gotchas.md) — no commas in backticked test names on Native; Lincheck random scenarios miss narrow races (pin with `addCustomScenario`, verify with a planted mutation); Lincheck 3.x coordinates + required `force()`s.
 - [Singular package names](singular-package-names.md) — packages are singular (`io.spine.elastic.benchmark`) unless a plural is explicitly approved; modules/directories are unaffected.
+- [`when (this)` in enum initializers](enum-when-in-initializers.md) — init-order trap (`WhenMappings` references entries that don't exist yet); use computed `get()` properties for exhaustive per-entry dispatch.
+- [Kotest Double NaN](kotest-double-nan.md) — `shouldBe` compares primitive doubles by IEEE (`NaN != NaN`); filter NaN out of equality-based property-test value generators.

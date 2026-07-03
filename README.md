@@ -49,16 +49,34 @@ detail.
 - **Phase 2 — complete.** `FunnelLongMap<V>` — a clean-room funnel-hashing map
   (the first faithful JVM/KMP port), positioned as a bounded-worst-case
   specialist for very high load factors.
-- **Phase 3 — planned.** `ElasticHashTable` — the non-greedy namesake.
-- **Phase 4 — planned.** A single-writer / multi-reader variant with lock-free
-  reads.
-- **Phases 5–6 — planned.** Practical hardening, breadth, validation, and
-  release.
+- **Phase 3 — complete.** `ElasticLongMap<V>` — the non-greedy namesake, with
+  the paper's three-case insertion and an `O(1)`-amortized insertion probe
+  bound asserted in CI.
+- **Phase 4 — complete.** `SingleWriterSwissLongMap<V>` — the single-writer /
+  multi-reader variant with lock-free, bounded-step readers; linearizable
+  key-addressed operations, verified with Lincheck.
+- **Phase 5 — complete.** The Swiss specialization matrix and interop views:
+  - The 2×4 matrix — keys `{Long, Int}` × values `{V, Long, Int, Double}` —
+    generated from templates by the `codegen` module: `SwissIntMap<V>`,
+    `LongIntMap`, `LongDoubleMap`, `IntIntMap`, `IntLongMap`, `IntDoubleMap`
+    join the Phase-1 pair, which is now generated from the same templates.
+    A drift gate in `check` keeps the checked-in sources honest.
+  - Opt-in boxed `MutableMap` views: `asMutableMap()` on the boxed-value maps
+    (fail-fast iteration) and on `SingleWriterSwissLongMap` (weakly consistent
+    snapshot iteration).
+- **Phase 6 — planned.** Validation and release: the full benchmark matrix on
+  pinned hardware, reproducibility metadata, and Maven Central publication.
 
 ## Modules
 
 - `elastic` — the Kotlin Multiplatform library; public API in `io.spine.elastic`.
-- `benchmarks` — a JMH-based benchmark harness (`kotlinx-benchmark`).
+- `benchmarks` — the portable benchmark harness (`kotlinx-benchmark`, JVM + Native).
+- `benchmarks-jvm` — raw-JMH JVM benchmarks (multi-threaded read-scaling and
+  mixed-load runs the portable harness cannot express).
+- `codegen` — the template-substitution generator behind the specialization
+  matrix; `./gradlew :elastic:generateSwissMaps` regenerates the checked-in
+  sources, and `:elastic:verifyGeneratedSwissMaps` (part of `check`) fails
+  the build on drift.
 
 ## Submodules
 
