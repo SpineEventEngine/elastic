@@ -180,6 +180,87 @@ internal class SingleWriterSwissLongMapStressSpec {
         }
 
     @Test
+    fun `iterating readers never observe a phantom null entry under churn`() =
+        runTest(timeout = 3.minutes) {
+            withContext(Dispatchers.Default) {
+                // The writer never stores null, so any `(key -> null)` yielded
+                // by a view iterator could only be the transient of a racing
+                // remove — exactly what the iterator's control-word recheck
+                // must filter out. Invariant-only: mid-churn contents are
+                // never asserted.
+                val map = SingleWriterSwissLongMap<Payload>()
+                val view = map.asMutableMap()
+                val done = AtomicBoolean(false)
+                val readers = launchReaders(READERS, done) { _ ->
+                    for (entry in view.entries) {
+                        val value: Payload? = entry.value
+                        value.shouldNotBeNull()
+                        checkIntegrity(entry.key, value)
+                    }
+                }
+                var next = 0L
+                try {
+                    while (next < CHURN_ROUNDS) {
+                        map.put(next, payloadFor(next))
+                        if (next >= WINDOW) {
+                            map.remove(next - WINDOW)
+                        }
+                        next++
+                    }
+                } finally {
+                    done.store(true)
+                }
+                readers.forEach { it.join() }
+            }
+        }
+
+    @Test
+    fun `iterating readers attribute every null value to a designated null key`() =
+        runTest(timeout = 3.minutes) {
+            withContext(Dispatchers.Default) {
+                // A small key set is permanently mapped to null while every
+                // other key churns non-null payloads. A yielded `(key -> null)`
+                // must then belong to the designated set: on any churned key it
+                // would be the phantom of a racing remove.
+                val map = SingleWriterSwissLongMap<Payload?>()
+                val nullKeys = (0L until NULL_KEYS).toSet()
+                for (key in nullKeys) {
+                    map.put(key, null)
+                }
+                val view = map.asMutableMap()
+                val done = AtomicBoolean(false)
+                val readers = launchReaders(READERS, done) { _ ->
+                    for (entry in view.entries) {
+                        val value: Payload? = entry.value
+                        if (value == null) {
+                            (entry.key in nullKeys) shouldBe true
+                        } else {
+                            checkIntegrity(entry.key, value)
+                        }
+                    }
+                }
+                var next = NULL_KEYS
+                try {
+                    while (next < NULL_KEYS + CHURN_ROUNDS) {
+                        map.put(next, payloadFor(next))
+                        if (next - NULL_KEYS >= WINDOW) {
+                            map.remove(next - WINDOW)
+                        }
+                        next++
+                    }
+                } finally {
+                    done.store(true)
+                }
+                readers.forEach { it.join() }
+                // The designated keys still map to a genuine null.
+                for (key in nullKeys) {
+                    map.containsKey(key) shouldBe true
+                    map[key].shouldBeNull()
+                }
+            }
+        }
+
+    @Test
     fun `readers survive repeated clears while probing`() =
         runTest(timeout = 3.minutes) {
             withContext(Dispatchers.Default) {
@@ -229,6 +310,9 @@ internal class SingleWriterSwissLongMapStressSpec {
 
         /** Live keys maintained by the churn writer. */
         const val WINDOW = 256L
+
+        /** Keys permanently mapped to null in the designated-null phase. */
+        const val NULL_KEYS = 8L
 
         /** Keys inserted before each clear. */
         const val CLEAR_KEYS = 512L
