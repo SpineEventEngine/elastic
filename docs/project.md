@@ -39,6 +39,10 @@ deferred until there is demand, as the speed win is not credible there.
 - `benchmarks-jvm` — the raw-JMH JVM tier: multi-threaded read-scaling and
   mixed-load benchmarks that the `kotlinx-benchmark` facade cannot express,
   and the home for `-prof gc` runs.
+- `codegen` — the template-substitution generator behind the Swiss
+  specialization matrix; `./gradlew :elastic:generateSwissMaps` regenerates
+  the checked-in sources, and `:elastic:verifyGeneratedSwissMaps` (part of
+  `check`) fails the build on drift.
 - `config` — the shared Spine repository-configuration submodule.
 
 **Design principles:**
@@ -53,8 +57,9 @@ deferred until there is demand, as the speed win is not credible there.
   Vector API is unreachable from common Kotlin and measured slower, so it stays
   an optional extra at most.
 - **Primitive specialization is the product.** A `value class` boxes the moment
-  it crosses a generic boundary, so specializations are hand-written first, with
-  code generation a possible later step.
+  it crosses a generic boundary, so specializations are generated
+  from readable text templates by the `codegen` module; the concurrent
+  variant stays hand-written.
 - **Concurrency-aware cores.** Single-threaded structures are designed so a
   single-writer / multi-reader, lock-free-read variant can be *derived* (atomic
   table publication, immutable group snapshots), not retrofitted —
@@ -68,7 +73,7 @@ boxing elimination and is *gated on primitive keys*; object-key maps may only
 break even with `HashMap`. Every published number names its baseline and
 compares primitive-vs-primitive at an equalized load factor.
 
-**Status:** Phases 0–3 are complete: the foundation and harness, the `(n, δ)`
+**Status:** Phases 0–5 are complete: the foundation and harness, the `(n, δ)`
 sizing formulas (cross-checked against the `sternma/optopenhash` oracle), the
 first fast structures — `SwissLongMap<V>` and the fully-primitive `LongLongMap`
 (`Long → Long`) — that demonstrate the speed win (memory-first, and faster at
@@ -79,15 +84,24 @@ non-greedy, three-case insertion that breaks the amortized-`log` barrier
 (`O(1)` amortized probes). Phase 4 adds `SingleWriterSwissLongMap<V>`, the
 concurrent variant of the Phase-1 map: one writer, any number of lock-free
 readers, linearizable key-addressed operations — verified with Lincheck on the
-JVM and with cross-thread stress tests on both JVM and Native.
+JVM and with cross-thread stress tests on both JVM and Native. Phase 5 adds the
+Swiss specialization matrix — keys `{Long, Int}` × values `{V, Long, Int,
+Double}`, eight single-threaded maps generated from readable text templates by
+the `codegen` module (a drift gate in `check` re-renders and byte-compares the
+checked-in sources on every build) — plus opt-in boxed `MutableMap` views:
+fail-fast on the single-threaded maps, weakly consistent snapshot iteration on
+`SingleWriterSwissLongMap` (discharging the Phase-4 phantom-null obligation).
 
 Read [`.agents/guidelines/jvm-project.md`](../.agents/guidelines/jvm-project.md)
 for the shared build stack, coding style, tests, and versioning policy that
 apply to the JVM target. Repo-specific notes that refine those defaults for this
 Kotlin Multiplatform codebase:
-- **Build:** Gradle with the Kotlin DSL; Kotlin is pinned to **2.3.21** with
-  **KSP 2.3.9** (KSP had no 2.4.0 release). Dependencies are declared via
-  the `io.spine.dependency.*` `buildSrc` convention, not a version catalog.
+- **Build:** Gradle with the Kotlin DSL; Kotlin is pinned to **2.3.21**. (The
+  pin originally kept the KSP toolchain available; code generation ended up as
+  a plain template-substitution task in the `codegen` module instead, so the
+  pin no longer has a KSP rationale — upgrading is a separate task.)
+  Dependencies are declared via the `io.spine.dependency.*` `buildSrc`
+  convention, not a version catalog.
 - **Tests:** the bulk live in `commonTest` on the `kotlin.test` runner
   with Kotest assertions (`kotest-assertions-core`) and `kotest-property`, so
   they run on JVM and Native. Suites are `internal` and `Spec`-suffixed; full

@@ -10,7 +10,7 @@ all modules and does not describe the project structure per-subproject.
  -->
 <groupId>io.spine</groupId>
 <artifactId>elastic</artifactId>
-<version>1.0.0-SNAPSHOT-009</version>
+<version>1.0.0-SNAPSHOT-010</version>
 
 <inceptionYear>2015</inceptionYear>
 
@@ -30,6 +30,28 @@ all modules and does not describe the project structure per-subproject.
     <scope>compile</scope>
   </dependency>
   <dependency>
+    <groupId>io.kotest</groupId>
+    <artifactId>kotest-assertions-core</artifactId>
+    <version>6.1.11</version>
+    <scope>test</scope>
+  </dependency>
+  <dependency>
+    <groupId>org.jetbrains.kotlin</groupId>
+    <artifactId>kotlin-test-junit5</artifactId>
+    <scope>test</scope>
+  </dependency>
+  <dependency>
+    <groupId>org.junit</groupId>
+    <artifactId>junit-bom</artifactId>
+    <version>6.1.0</version>
+    <scope>test</scope>
+  </dependency>
+  <dependency>
+    <groupId>org.junit.jupiter</groupId>
+    <artifactId>junit-jupiter-engine</artifactId>
+    <scope>test</scope>
+  </dependency>
+  <dependency>
     <groupId>com.puppycrawl.tools</groupId>
     <artifactId>checkstyle</artifactId>
     <version>10.12.1</version>
@@ -38,11 +60,6 @@ all modules and does not describe the project structure per-subproject.
     <groupId>io.gitlab.arturbosch.detekt</groupId>
     <artifactId>detekt-cli</artifactId>
     <version>1.23.8</version>
-  </dependency>
-  <dependency>
-    <groupId>io.kotest</groupId>
-    <artifactId>kotest-assertions-core</artifactId>
-    <version>6.1.11</version>
   </dependency>
   <dependency>
     <groupId>io.kotest</groupId>
@@ -148,10 +165,6 @@ all modules and does not describe the project structure per-subproject.
     <artifactId>kotlin-test-common</artifactId>
   </dependency>
   <dependency>
-    <groupId>org.jetbrains.kotlin</groupId>
-    <artifactId>kotlin-test-junit5</artifactId>
-  </dependency>
-  <dependency>
     <groupId>org.jetbrains.kotlinx</groupId>
     <artifactId>kotlinx-benchmark-runtime</artifactId>
     <version>0.4.17</version>
@@ -170,15 +183,6 @@ all modules and does not describe the project structure per-subproject.
     <groupId>org.jetbrains.lincheck</groupId>
     <artifactId>lincheck</artifactId>
     <version>3.6</version>
-  </dependency>
-  <dependency>
-    <groupId>org.junit</groupId>
-    <artifactId>junit-bom</artifactId>
-    <version>6.1.0</version>
-  </dependency>
-  <dependency>
-    <groupId>org.junit.jupiter</groupId>
-    <artifactId>junit-jupiter-engine</artifactId>
   </dependency>
   <dependency>
     <groupId>org.openjdk.jmh</groupId>

@@ -72,6 +72,19 @@
   cleanly with no processors yet); the generator + processor module arrive in Phase 1.
   All Phase 0 checks re-verified green on 2.3.21 (tests JVM+Native, detekt, Kover,
   benchmark harness).
+- **DP-7b — DECIDED (2026-07, Phase 5): code generation via a plain Gradle
+  template-substitution task, NOT KSP.** The DP-7 deferral's trigger fired (the 3rd+
+  specialization arrived with the 2×4 Swiss matrix), and the mechanism choice went
+  against DP-7's original KSP letter: the duplication proved to be pure mechanical text
+  substitution, which KSP cannot express (it transforms symbols, not source text — the
+  audited probe algorithm would have to be re-authored as KotlinPoet builders), and which
+  fastutil/HPPC/Eclipse all solve with text templates. Readable `.kt.tpl` templates in a
+  new `:codegen` module render the **checked-in** sources; `verifyGeneratedSwissMaps`
+  (wired into `check`) re-renders in memory and fails the build on drift; the frozen
+  hand-written `SwissLongMap`/`LongLongMap` specs are the permanent fidelity oracle the
+  pipeline can never rewrite. Side effect: the Kotlin 2.3.x pin loses its KSP rationale
+  (DP-7a); upgrading is a separate task. Details in
+  [`phase-5-swiss-matrix.md`](phase-5-swiss-matrix.md).
 
 > This plan supersedes nothing in the kickoff report; it *grounds* it with a market
 > survey and a per-platform feasibility analysis, and reorders the phases so the
@@ -578,6 +591,41 @@ concurrent funnel/elastic — unprecedented; gate on a separate research spike.
 ### Phase 5 — Practical hardening & breadth
 
 **Goal:** make the structures broadly usable.
+
+**Status — IMPLEMENTED** (branch `phase-5`); details in
+[`phase-5-swiss-matrix.md`](phase-5-swiss-matrix.md). Green on JVM + host Native
+(tests, detekt, Kover, Dokka, the new drift gate). Preceded by a four-lens
+adversarial pre-implementation review (GO-WITH-CHANGES on all lenses; 8 majors
+confirmed by an independent refute-first verification pass, 0 refuted, all folded
+into the design before coding).
+- **The Swiss specialization matrix (DP-7 → DP-7b):** 2 keys × 4 values = 8
+  single-threaded maps (`SwissLongMap<V>`*, `SwissIntMap<V>`, `LongLongMap`*,
+  `LongIntMap`, `LongDoubleMap`, `IntIntMap`, `IntLongMap`, `IntDoubleMap`;
+  * = regenerated), produced by the `:codegen` template-substitution module —
+  **not KSP** (DP-7b in the decisions log). Generated sources are checked in;
+  `verifyGeneratedSwissMaps` (in `check`) re-renders and byte-compares on every
+  build; the frozen hand-written `SwissLongMap`/`LongLongMap` specs are the
+  permanent fidelity oracle (regenerated ancestral maps passed them unchanged;
+  switchover diff = the GENERATED marker + one stale KDoc parenthetical).
+  New hand-written Int-axis primitives: `IntHasher` (`hash(Int): Long` via
+  `fmix64` over the widened key — `Swar`/`Capacity` reused with zero changes)
+  and `OpenAddressingIntMap<V>`. 10 primitive-cell test files are generated
+  from spec templates; `SwissIntMap` specs are hand-written.
+- **Boxed `MutableMap` views (DP-10 — done):** `asMutableMap()` members on the
+  boxed-value maps (template-generated; modCount + fail-fast
+  `ConcurrentModificationException`, structural-ops-only increment) and on
+  `SingleWriterSwissLongMap` (hand-written; weakly consistent snapshot
+  iteration with the Phase-4 §2.1 phantom-`(key → null)` recheck at the
+  iterator's single choke point — the recorded obligation, discharged; a
+  mutation experiment confirmed the stress phases catch its removal). Primitive-
+  value maps and funnel/elastic deliberately get no views.
+- **Hashers:** already shipped in Phases 1–3; this phase added only `IntHasher`.
+- **JVM SIMD scan: DROPPED** (SWAR measured faster than the still-incubating
+  Vector API; no `expect`/`actual` seam added; re-open only on new evidence).
+- **Call-site-`equals`: DEFERRED** until an object-key map exists (it is an
+  object-key optimization; all shipped maps compare primitive keys with `==`).
+- Smoke numbers (authoritative matrix in Phase 6): `IntIntMap` vs boxed
+  `HashMap<Int, Int>` at 1M — lookup ~2.3× faster, pre-sized insert ~1.8×.
 
 **Deliverables:** boxed `MutableMap<Long,V>` view (DP-10); more primitive specializations
 via the KSP pipeline (DP-7); pluggable hashers + good default finalizer + per-level salt;

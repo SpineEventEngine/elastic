@@ -114,7 +114,7 @@ import kotlin.concurrent.atomics.incrementAndFetch
  * @param hasher the hash function applied to keys; must be pure and thread-safe;
  *        defaults to [LongHasher.Default]
  */
-public class SingleWriterSwissLongMap<V> public constructor(
+public class SingleWriterSwissLongMap<V>(
     expectedSize: Int = 0,
     private val hasher: LongHasher = LongHasher.Default,
 ) : OpenAddressingLongMap<V> {
@@ -210,6 +210,52 @@ public class SingleWriterSwissLongMap<V> public constructor(
         entryCount.store(0)
         growthLeft = Capacity.maxLoad(capacity)
     }
+
+    /**
+     * Returns this map as a [MutableMap], boxing keys on demand.
+     *
+     * Each call creates a fresh, stateless view backed by this map, so all views
+     * of one map are interchangeable and equal. Reads and writes through the view
+     * delegate to the map and keep its guarantees — and its obligations.
+     * **Every mutator reachable through the view — `put`, `remove`, `clear`,
+     * `putAll`, `entry.setValue`, `iterator.remove`, and any mutation through
+     * `keys`, `values`, or `entries` — is a writer operation under the map's
+     * single-writer contract**: it must run on the one writer thread, or under
+     * whatever external serialization the writers share.
+     *
+     * ### Weakly consistent iteration
+     *
+     * An iterator over `entries` (and over the derived `keys` and `values`) walks
+     * the table published at the moment of its creation and never throws
+     * [ConcurrentModificationException]: concurrent writes — including [clear]
+     * and table-rebuilding inserts — cannot invalidate it. The guarantee is
+     * per-entry, not per-traversal: each returned entry reflects a mapping that
+     * held at some point at or since the iterator's creation. Entries present at
+     * creation and not concurrently removed are traversed exactly once
+     * (a concurrent overwrite may surface either value); entries inserted after
+     * creation may or may not appear; entries removed during traversal (including
+     * by [clear]) may still be returned. A key removed and re-inserted during
+     * traversal may be traversed more than once — at most once per group of the
+     * captured table, possibly with different values — or not at all.
+     *
+     * Yielded entries are value snapshots. `entry.setValue` writes through to the
+     * map by key and returns the value that the write replaced there, which an
+     * intervening overwrite may have made newer than the entry's own snapshot.
+     * `iterator.remove` removes the map's *current* mapping for the last-returned
+     * key — possibly a newer value than the yielded entry — and is a no-op if
+     * that key is now absent (including after [clear]).
+     *
+     * ### Consistency scoping
+     *
+     * `size` and `isEmpty` inherit the map's weakly consistent moment-in-time
+     * estimates. Only the members the view overrides — `size`, `get`,
+     * `containsKey`, `containsValue`, `put`, `remove`, `clear`, and
+     * `entries.contains` — carry per-call guarantees; inherited members and the
+     * `java.util.Map` default methods reachable on the JVM (`getOrDefault`,
+     * `forEach`, `replaceAll`, `compute*`, `merge`) are non-atomic compositions
+     * of those calls, weakly consistent at best.
+     */
+    public fun asMutableMap(): MutableMap<Long, V> = BoxedView()
 
     /**
      * Places an absent [key] at [slot], an empty lane [put] located on [table].
@@ -381,6 +427,239 @@ public class SingleWriterSwissLongMap<V> public constructor(
             val updated = Swar.withLane(control.loadAt(group), slot and Swar.LANE_MASK, controlByte)
             control.storeAt(group, updated)
         }
+    }
+
+    /**
+     * The [MutableMap] face over the enclosing map; stateless, so [asMutableMap]
+     * creates a fresh instance per call. Overrides the members that delegate in
+     * `O(1)` — plus [containsValue], one snapshot scan — and inherits the
+     * entry-set-based defaults of [AbstractMutableMap] for everything else.
+     */
+    private inner class BoxedView : AbstractMutableMap<Long, V>() {
+
+        override val size: Int
+            get() = this@SingleWriterSwissLongMap.size
+
+        override val entries: MutableSet<MutableMap.MutableEntry<Long, V>> = BoxedEntries()
+
+        override fun get(key: Long): V? = this@SingleWriterSwissLongMap[key]
+
+        override fun containsKey(key: Long): Boolean =
+            this@SingleWriterSwissLongMap.containsKey(key)
+
+        override fun put(key: Long, value: V): V? =
+            this@SingleWriterSwissLongMap.put(key, value)
+
+        override fun remove(key: Long): V? = this@SingleWriterSwissLongMap.remove(key)
+
+        override fun clear() = this@SingleWriterSwissLongMap.clear()
+
+        override fun containsValue(value: V): Boolean {
+            val current = tables.load()
+            for (group in 0 until current.numGroups) {
+                var fulls = Swar.matchFull(current.control.loadAt(group))
+                while (fulls != 0L) {
+                    val lane = Swar.firstLane(fulls)
+                    fulls = Swar.clearLowest(fulls)
+                    val stored = current.values.loadAt((group shl Swar.GROUP_SHIFT) + lane)
+                    // A `null` loaded from a lane seen full needs the same
+                    // recheck as the iterator: only a lane that is still full
+                    // holds a genuine stored null, not a racing remove.
+                    if (stored == value &&
+                        (stored != null || Swar.isFull(current.control.loadAt(group), lane))
+                    ) {
+                        return true
+                    }
+                }
+            }
+            return false
+        }
+    }
+
+    /**
+     * The entry set of the view. Iterators are weakly consistent snapshots;
+     * every other operation consults the live map.
+     */
+    private inner class BoxedEntries : AbstractMutableSet<MutableMap.MutableEntry<Long, V>>() {
+
+        override val size: Int
+            get() = this@SingleWriterSwissLongMap.size
+
+        /** Entries cannot be inserted through a map's entry set. */
+        override fun add(element: MutableMap.MutableEntry<Long, V>): Boolean =
+            throw UnsupportedOperationException("An entry set does not support `add`.")
+
+        override fun iterator(): MutableIterator<MutableMap.MutableEntry<Long, V>> =
+            SnapshotIterator()
+
+        override fun contains(element: MutableMap.MutableEntry<Long, V>): Boolean {
+            val sought = element.value
+            return if (sought != null) {
+                this@SingleWriterSwissLongMap[element.key] == sought
+            } else {
+                containsNullMapping(element.key)
+            }
+        }
+
+        /** Removes the entry only if the live map holds it. A writer operation. */
+        override fun remove(element: MutableMap.MutableEntry<Long, V>): Boolean {
+            val present = contains(element)
+            if (present) {
+                this@SingleWriterSwissLongMap.remove(element.key)
+            }
+            return present
+        }
+
+        /**
+         * Tells whether the map currently holds a genuine `(key → null)` mapping.
+         *
+         * A plain [get] cannot answer this — its `null` is ambiguous between an
+         * absent key and a stored `null` — and a racing remove must not fabricate
+         * presence. The live table is probed once: a located slot whose value
+         * loads `null` counts only if its control lane is still full, the same
+         * recheck the snapshot iterator applies.
+         */
+        private fun containsNullMapping(key: Long): Boolean {
+            val current = tables.load()
+            val slot = current.findSlot(key, hasher.hash(key))
+            if (slot == SLOT_ABSENT) {
+                return false
+            }
+            val stored = current.values.loadAt(slot)
+            return stored == null && Swar.isFull(
+                current.control.loadAt(slot ushr Swar.GROUP_SHIFT),
+                slot and Swar.LANE_MASK,
+            )
+        }
+    }
+
+    /**
+     * A weakly consistent iterator over the table captured at creation.
+     *
+     * Retired tables are frozen, and on the live table lanes only move
+     * empty → full → deleted, so a captured full-lane mask never dangles.
+     * Concurrent writes never fail the iteration; what it may and may not
+     * observe is documented on [asMutableMap].
+     */
+    private inner class SnapshotIterator : MutableIterator<MutableMap.MutableEntry<Long, V>> {
+
+        /** The table snapshot; loaded once, never re-read from [tables]. */
+        private val table = tables.load()
+
+        /** The group whose [mask] is being drained; `-1` before the first. */
+        private var group = -1
+
+        /** Unconsumed full lanes of [group], from its captured control word. */
+        private var mask = 0L
+
+        /** Whether [pendingKey] and [pendingValue] hold an unreturned entry. */
+        private var hasPending = false
+
+        private var pendingKey = 0L
+
+        private var pendingValue: Any? = null
+
+        /** The key of the last returned entry; [remove] targets it by key. */
+        private var lastKey = 0L
+
+        /** Whether [remove] may run: an entry was returned and not yet removed. */
+        private var canRemove = false
+
+        override fun hasNext(): Boolean = hasPending || advance()
+
+        override fun next(): MutableMap.MutableEntry<Long, V> {
+            if (!hasNext()) {
+                throw NoSuchElementException("The iterator has no more entries.")
+            }
+            hasPending = false
+            lastKey = pendingKey
+            canRemove = true
+            @Suppress("UNCHECKED_CAST") // Only a `V` is ever stored at a full slot.
+            val snapshot = pendingValue as V
+            return BoxedEntry(pendingKey, snapshot)
+        }
+
+        /**
+         * Removes the map's *current* mapping for the last-returned key — which
+         * may be a newer value than the yielded entry — and is a no-op if that
+         * key is now absent (including after [clear]). A writer operation under
+         * the single-writer contract.
+         */
+        override fun remove() {
+            check(canRemove) { "Call next() before removing, and remove once per entry." }
+            canRemove = false
+            this@SingleWriterSwissLongMap.remove(lastKey)
+        }
+
+        /**
+         * Advances to the next live entry of the snapshot, loading it into the
+         * pending fields; returns `false` once the snapshot is exhausted.
+         */
+        private fun advance(): Boolean {
+            while (nextFullLane()) {
+                val lane = Swar.firstLane(mask)
+                mask = Swar.clearLowest(mask)
+                val slot = (group shl Swar.GROUP_SHIFT) + lane
+                // A plain read, ordered by the full observation behind [mask]:
+                // the key slot was written once, before its lane was published,
+                // and never changes while the table is reachable.
+                val key = table.keys[slot]
+                val value = table.values.loadAt(slot)
+                // A `null` from a lane seen full is ambiguous: a genuine stored
+                // null, or the phantom of a racing remove, which stores DELETED
+                // before nulling the value slot. Re-loading the control word
+                // decides, because a lane only moves empty → full → deleted and
+                // is never reused: still full — a stored null, emit the entry;
+                // no longer full — a remove struck, skip the slot.
+                if (value != null || Swar.isFull(table.control.loadAt(group), lane)) {
+                    pendingKey = key
+                    pendingValue = value
+                    hasPending = true
+                    return true
+                }
+            }
+            return false
+        }
+
+        /** Drains [mask]; when empty, advances [group] to the next full lane. */
+        private fun nextFullLane(): Boolean {
+            while (mask == 0L && group + 1 < table.numGroups) {
+                group++
+                mask = Swar.matchFull(table.control.loadAt(group))
+            }
+            return mask != 0L
+        }
+    }
+
+    /**
+     * An entry yielded by [SnapshotIterator]: a value snapshot whose [setValue]
+     * writes through to the map by key — a writer operation.
+     */
+    private inner class BoxedEntry(
+        override val key: Long,
+        private var cached: V,
+    ) : MutableMap.MutableEntry<Long, V> {
+
+        override val value: V
+            get() = cached
+
+        override fun setValue(newValue: V): V {
+            // In every contract-defined call the key is still present, so the
+            // put's result — not the entry's cached snapshot, which an
+            // intervening overwrite may have outdated — is the true previous
+            // mapping the `MutableEntry` contract requires.
+            @Suppress("UNCHECKED_CAST")
+            val previous = this@SingleWriterSwissLongMap.put(key, newValue) as V
+            cached = newValue
+            return previous
+        }
+
+        override fun equals(other: Any?): Boolean =
+            other is Map.Entry<*, *> && other.key == key && other.value == cached
+
+        override fun hashCode(): Int = key.hashCode() xor (cached?.hashCode() ?: 0)
+
+        override fun toString(): String = "$key=$cached"
     }
 }
 

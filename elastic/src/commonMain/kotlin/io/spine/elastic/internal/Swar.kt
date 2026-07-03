@@ -98,6 +98,9 @@ internal object Swar {
     /** Masks a packed byte to its low eight bits, defeating sign extension. */
     private const val BYTE_MASK: Long = 0xFF
 
+    /** The high bit of a single control byte (`0x80`); full bytes sit below it. */
+    private const val HIGH_BIT_OF_BYTE: Long = 0x80L
+
     /** Bits per lane; lane `i` occupies bits `[8i, 8i+7]`. */
     private const val LANE_BITS: Int = 8
 
@@ -135,6 +138,14 @@ internal object Swar {
      * is clear. Exact and borrow-free, being a single mask of the high bits.
      */
     fun matchFull(group: Long): Long = group.inv() and LANES_OF_HIGH_BIT
+
+    /**
+     * Tells whether [lane] of [word] is *full* — its high bit clear, i.e. the
+     * byte holds a fingerprint rather than the empty or [DELETED] sentinel.
+     * The single-lane form of [matchFull], for re-checking one known slot.
+     */
+    fun isFull(word: Long, lane: Int): Boolean =
+        ((word ushr (LANE_BITS * lane)) and BYTE_MASK) < HIGH_BIT_OF_BYTE
 
     /**
      * Returns the index (`0..7`) of the lowest matching lane in a non-zero match

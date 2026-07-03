@@ -37,4 +37,5 @@ include(
     "elastic",
     "benchmarks",
     "benchmarks-jvm",
+    "codegen",
 )

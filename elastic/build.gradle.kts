@@ -26,6 +26,7 @@
 
 @file:Suppress("unused") // Source set `val`s are used implicitly.
 
+import io.gitlab.arturbosch.detekt.Detekt
 import io.spine.dependency.kotlinx.AtomicFu
 import io.spine.dependency.kotlinx.Coroutines
 import io.spine.dependency.local.Base
@@ -33,6 +34,8 @@ import io.spine.dependency.test.Jol
 import io.spine.dependency.test.Kotest
 import io.spine.dependency.test.Lincheck
 import io.spine.gradle.report.license.LicenseReporter
+import org.jetbrains.dokka.gradle.tasks.DokkaGenerateTask
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 
 plugins {
     `kmp-module`
@@ -109,4 +112,76 @@ configurations.all {
 // Platform so the JVM test task runs it (and `kotlin.test` binds to JUnit 5).
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
+}
+
+// ---------------------------------------------------------------------------
+// Swiss-family code generation (decision DP-7b).
+//
+// The `:codegen` module renders `.kt.tpl` templates into the checked-in
+// sources of the specialization matrix. `generateSwissMaps` is manual — plain
+// `build` never generates; `verifyGeneratedSwissMaps` re-renders in memory on
+// every `check` and fails the build when a checked-in file drifts from its
+// template.
+// ---------------------------------------------------------------------------
+
+val codegenTool: Configuration by configurations.creating {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+    attributes {
+        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+    }
+}
+
+dependencies {
+    codegenTool(project(":codegen"))
+}
+
+val codegenMain = "io.spine.elastic.codegen.MainKt"
+val moduleDirOption = "--module-dir"
+
+val generateSwissMaps by tasks.registering(JavaExec::class) {
+    group = "codegen"
+    description = "Regenerates the Swiss-family map sources and specs from templates."
+    classpath = codegenTool
+    mainClass.set(codegenMain)
+    args("generate", moduleDirOption, layout.projectDirectory.asFile.absolutePath)
+}
+
+val verifyGeneratedSwissMaps by tasks.registering(JavaExec::class) {
+    group = "verification"
+    description = "Fails the build when a checked-in generated file drifts from its template."
+    classpath = codegenTool
+    mainClass.set(codegenMain)
+    args("check", moduleDirOption, layout.projectDirectory.asFile.absolutePath)
+    argumentProviders.add(
+        CommandLineArgumentProvider {
+            val report = layout.buildDirectory.file("reports/codegen/drift.txt")
+            listOf("--report", report.get().asFile.absolutePath)
+        },
+    )
+    // The gate always runs: a sub-second in-memory compare must never be
+    // skipped by an incomplete up-to-date model, and it must never be cached.
+    outputs.upToDateWhen { false }
+    mustRunAfter(generateSwissMaps)
+}
+
+tasks.named("check") {
+    dependsOn(verifyGeneratedSwissMaps)
+}
+
+// `generateSwissMaps` writes into `src/`; order every src-reading task after
+// it, so that a single invocation such as `gradlew generateSwissMaps build`
+// never compiles stale sources (with parallel execution the compile tasks are
+// otherwise eligible while the generator still waits for the `:codegen` jar).
+tasks.withType<KotlinCompilationTask<*>>().configureEach {
+    mustRunAfter(generateSwissMaps)
+}
+tasks.withType<Detekt>().configureEach {
+    mustRunAfter(generateSwissMaps)
+}
+tasks.withType<DokkaGenerateTask>().configureEach {
+    mustRunAfter(generateSwissMaps)
+}
+tasks.withType<Jar>().configureEach {
+    mustRunAfter(generateSwissMaps)
 }

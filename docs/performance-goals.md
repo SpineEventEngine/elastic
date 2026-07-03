@@ -104,6 +104,34 @@ the JVM's here, confirming it is the more beatable baseline.
   (`ConcurrentHashMap`-style), documented as such and excluded from
   linearizability checking.
 
+**Phase 5 — the specialization matrix and boxed views (gates mostly
+functional rather than speed-shaped):**
+
+- **Template fidelity (met).** The regenerated `SwissLongMap`/`LongLongMap`
+  pass their frozen hand-written spec suites unchanged; the switchover diff was
+  limited to the `GENERATED` marker (plus one stale KDoc parenthetical removed
+  from `LongLongMap`). The drift gate (`verifyGeneratedSwissMaps`, part of
+  `check`) re-renders and byte-compares all 20 generated files on every build;
+  a mutation test confirmed that an incremental run (no `clean`) fails
+  readably on a hand-edited file.
+- **Densest-cell speed check (met, smoke).** `IntIntMap` vs boxed
+  `HashMap<Int, Int>`, JVM smoke run (1 fork, 1 iteration — indicative only;
+  the authoritative matrix is Phase 6): random-access lookup at 1M entries
+  **~2.3× faster** (6.0 ms vs 13.9 ms per full sweep), presized insert at 1M
+  **~1.8× faster**; in-cache (10k) lookup ~1.4× faster, insert ≈ parity —
+  consistent with the Phase-1 lesson that the win is at-scale and memory-led,
+  and stronger here thanks to `Int` density (8 payload bytes/entry vs 16).
+  The `IntHasher.Fibonacci` arm is ~1.4× faster than the default finalizer
+  in-cache, mirroring the `Long` result.
+- **View overhead is opt-in by construction.** The primitive API is untouched
+  on the hot path: the boxed-value single-threaded maps gained one plain `modCount`
+  increment on structural writes only (insert into a fresh slot, successful
+  remove, clear) — nothing on `get`/`containsKey`/overwrite; the concurrent
+  map's view adds no writer-path cost at all (snapshot iteration + the
+  phantom-null recheck live entirely in the view). Boxed views allocate one
+  entry object per iteration step, documented as interop surface, never the
+  hot path.
+
 **Fairness gates (all phases):** equalize load factor across maps; pre-size each
 in its own units; always include an **adversarial/clustered key set**; lookup
 benchmarks must include a **random-access (shuffled) order**, not just sequential
