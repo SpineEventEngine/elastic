@@ -48,3 +48,16 @@ internal fun shuffle(keys: LongArray): LongArray {
     }
     return out
 }
+
+/** The [IntArray] twin of [shuffle]; same seed, same order for the same size. */
+internal fun shuffle(keys: IntArray): IntArray {
+    val out = keys.copyOf()
+    val random = Random(SHUFFLE_SEED)
+    for (i in out.indices.reversed()) {
+        val j = random.nextInt(i + 1)
+        val tmp = out[i]
+        out[i] = out[j]
+        out[j] = tmp
+    }
+    return out
+}
