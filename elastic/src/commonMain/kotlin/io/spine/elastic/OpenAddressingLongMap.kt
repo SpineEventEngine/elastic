@@ -32,9 +32,10 @@ package io.spine.elastic
  *
  * The `Long` key type is primitive on purpose: the hot path stores keys in a
  * `LongArray`, so neither lookups nor insertions box the key. This is the lead
- * specialization of the library; a boxed [kotlin.collections.MutableMap] view over
- * it is a later, opt-in addition, and a matrix of further specializations may
- * follow.
+ * specialization of the library; the SwissTable-style implementations expose an
+ * opt-in boxed [kotlin.collections.MutableMap] view through their
+ * `asMutableMap()` members, and a matrix of sibling primitive specializations
+ * exists alongside.
  *
  * Unless an implementation documents otherwise, it is **single-threaded** and
  * concurrent use is undefined. [SingleWriterSwissLongMap] is the concurrent

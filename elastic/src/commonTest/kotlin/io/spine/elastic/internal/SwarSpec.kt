@@ -89,6 +89,15 @@ internal class SwarSpec {
     }
 
     @Test
+    fun `isFull agrees with matchFull on every lane`() {
+        val word = wordOf(0x80, 0x00, 0xFE, 0x80, 0x7F, 0x80, 0xFE, 0x33)
+        val fullLanes = lanesOf(Swar.matchFull(word))
+        for (lane in 0..7) {
+            Swar.isFull(word, lane) shouldBe (lane in fullLanes)
+        }
+    }
+
+    @Test
     fun `treats the empty word as eight empty lanes`() {
         lanesOf(Swar.matchEmpty(Swar.EMPTY_WORD)) shouldBe listOf(0, 1, 2, 3, 4, 5, 6, 7)
         Swar.matchFull(Swar.EMPTY_WORD) shouldBe 0L
