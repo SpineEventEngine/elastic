@@ -10,3 +10,10 @@
 # Binary files should be left untouched
 *.jar           binary
 
+# Kotlin sources and the codegen templates must check out with LF everywhere:
+# `verifyGeneratedSwissMaps` byte-compares checked-in generated sources against
+# in-memory renders, which are LF by construction.
+*.kt            text eol=lf
+*.kts           text eol=lf
+*.kt.tpl        text eol=lf
+
