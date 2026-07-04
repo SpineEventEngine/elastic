@@ -66,7 +66,7 @@ import io.spine.elastic.internal.Swar
  * @param absentValue the value returned for an absent key; defaults to `0.0`
  * @param hasher the hash function applied to keys; defaults to [LongHasher.Default]
  */
-@Suppress("TooManyFunctions") // The map's own API is eleven functions, one over the limit.
+@Suppress("TooManyFunctions") // The map's own API is twelve functions, two over the limit.
 public class LongDoubleMap(
     expectedSize: Int = 0,
     public val absentValue: Double = 0.0,
@@ -175,6 +175,29 @@ public class LongDoubleMap(
         tables = Tables(capacity)
         entryCount = 0
         growthLeft = Capacity.maxLoad(capacity)
+    }
+
+    /**
+     * Applies [action] to every key-value pair, in unspecified order.
+     *
+     * A cold, allocation-free traversal kept off the hot path: it walks the control
+     * words directly — the same full-lane scan a rebuild uses — and hands each `Long`
+     * key and `Double` value to [action] without boxing either. The map must not be
+     * structurally modified during the walk.
+     */
+    public fun forEach(action: LongDoubleConsumer) {
+        val current = tables
+        val control = current.control
+        val keys = current.keys
+        val values = current.values
+        for (group in control.indices) {
+            var fulls = Swar.matchFull(control[group])
+            while (fulls != 0L) {
+                val slot = (group shl Swar.GROUP_SHIFT) + Swar.firstLane(fulls)
+                action.accept(keys[slot], values[slot])
+                fulls = Swar.clearLowest(fulls)
+            }
+        }
     }
 
     /**
@@ -322,4 +345,18 @@ public class LongDoubleMap(
         /** Sentinel for "no such slot". */
         private const val SLOT_ABSENT = -1
     }
+}
+
+/**
+ * A non-boxing callback over the entries of [LongDoubleMap].
+ *
+ * The functional-interface counterpart of `(Long, Double) -> Unit` that boxes neither
+ * argument: a Kotlin function type erases to `Function2`, whose `invoke` boxes each
+ * primitive, whereas [accept] takes them as primitives. It is the argument of
+ * [LongDoubleMap.forEach]; a lambda `{ key, value -> … }` converts to it.
+ */
+public fun interface LongDoubleConsumer {
+
+    /** Consumes one key-value pair yielded by [LongDoubleMap.forEach]. */
+    public fun accept(key: Long, value: Double)
 }

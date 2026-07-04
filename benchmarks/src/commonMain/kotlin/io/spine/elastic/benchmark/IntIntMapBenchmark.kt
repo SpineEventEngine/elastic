@@ -54,6 +54,8 @@ import kotlinx.benchmark.Warmup
  * boxing. `lookupHitShuffled` is the fair random-access gate (see
  * [SwissLongMapBenchmark]); the `FastHash` arm quantifies [IntHasher.Fibonacci]
  * against the default finalizer, exactly like the `LongLongMap` benchmark.
+ * `iterate` / `iterateBoxed` contrast a full non-boxing [IntIntMap.forEach]
+ * traversal against the boxed `HashMap` entry-set walk.
  */
 @State(Scope.Benchmark)
 @BenchmarkMode(Mode.AverageTime)
@@ -122,6 +124,22 @@ class IntIntMapBenchmark {
         for (key in shuffledKeys) {
             sink += m[key] ?: 0
         }
+        blackhole.consume(sink)
+    }
+
+    @Benchmark
+    fun iterate(blackhole: Blackhole) {
+        val m = map
+        var sink = 0
+        m.forEach { key, value -> sink += key xor value }
+        blackhole.consume(sink)
+    }
+
+    @Benchmark
+    fun iterateBoxed(blackhole: Blackhole) {
+        val m = boxed
+        var sink = 0
+        m.forEach { (key, value) -> sink += key xor value }
         blackhole.consume(sink)
     }
 

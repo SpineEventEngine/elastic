@@ -99,6 +99,25 @@ internal class %CLASS%PropertiesSpec {
         }
     }
 
+    @Test
+    fun `forEach visits exactly the entries the model holds`() = runTest {
+        checkAll(120, Arb.list(operations(%K_ARB%()), 0..600)) { ops ->
+            val map = %CLASS%()
+            val model = HashMap<%K%, %V%>()
+            for (op in ops) {
+                applyAndCompare(op, map, model, %V_ZERO%)
+            }
+            var count = 0
+            val collected = HashMap<%K%, %V%>()
+            map.forEach { key, value ->
+                collected[key] = value
+                count++
+            }
+            count shouldBe model.size
+            collected shouldBe model
+        }
+    }
+
     private fun applyAndCompare(
         op: Op,
         map: %CLASS%,

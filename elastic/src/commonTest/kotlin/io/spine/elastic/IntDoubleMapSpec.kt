@@ -202,6 +202,24 @@ internal class IntDoubleMapSpec {
     }
 
     @Test
+    fun `visits every entry exactly once via forEach`() {
+        val map = IntDoubleMap()
+        val model = HashMap<Int, Double>()
+        for (key in 0 until 100) {
+            map.put(key, (key * 2).toDouble())
+            model[key] = (key * 2).toDouble()
+        }
+        var count = 0
+        val seen = HashMap<Int, Double>()
+        map.forEach { key, value ->
+            seen[key] = value
+            count++
+        }
+        count shouldBe model.size
+        seen shouldBe model
+    }
+
+    @Test
     fun `rejects a negative expected size`() {
         shouldThrow<IllegalArgumentException> {
             IntDoubleMap(expectedSize = -1)

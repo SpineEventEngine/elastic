@@ -110,6 +110,24 @@ internal class SwissLongMapViewSpec {
     }
 
     @Test
+    fun `forEach visits every entry of the map`() {
+        val map = SwissLongMap<String>()
+        val model = mutableMapOf<Long, String>()
+        for (key in 0L until 40L) {
+            map.put(key, "v$key")
+            model[key] = "v$key"
+        }
+        var count = 0
+        val seen = mutableMapOf<Long, String>()
+        map.forEach { key, value ->
+            seen[key] = value
+            count++
+        }
+        count shouldBe model.size
+        seen shouldBe model
+    }
+
+    @Test
     fun `equals a standard map with the same entries including a null value`() {
         val map = SwissLongMap<String?>()
         map.put(1L, "one")

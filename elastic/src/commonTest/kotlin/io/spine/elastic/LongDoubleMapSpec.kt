@@ -202,6 +202,24 @@ internal class LongDoubleMapSpec {
     }
 
     @Test
+    fun `visits every entry exactly once via forEach`() {
+        val map = LongDoubleMap()
+        val model = HashMap<Long, Double>()
+        for (key in 0L until 100L) {
+            map.put(key, (key * 2L).toDouble())
+            model[key] = (key * 2L).toDouble()
+        }
+        var count = 0
+        val seen = HashMap<Long, Double>()
+        map.forEach { key, value ->
+            seen[key] = value
+            count++
+        }
+        count shouldBe model.size
+        seen shouldBe model
+    }
+
+    @Test
     fun `rejects a negative expected size`() {
         shouldThrow<IllegalArgumentException> {
             LongDoubleMap(expectedSize = -1)

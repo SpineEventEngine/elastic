@@ -12,3 +12,4 @@ them. See [README.md](README.md) for the layout and write protocol.
 - [Singular package names](singular-package-names.md) — packages are singular (`io.spine.elastic.benchmark`) unless a plural is explicitly approved; modules/directories are unaffected.
 - [`when (this)` in enum initializers](enum-when-in-initializers.md) — init-order trap (`WhenMappings` references entries that don't exist yet); use computed `get()` properties for exhaustive per-entry dispatch.
 - [Kotest Double NaN](kotest-double-nan.md) — `shouldBe` compares primitive doubles by IEEE (`NaN != NaN`); filter NaN out of equality-based property-test value generators.
+- [Codegen KDoc article check](codegen-template-article-check.md) — the generator's `badArticles` guard rejects "a [%CLASS%]" / "a `%K%`" (renders to `a [Int`); write "of [%CLASS%]" instead.
