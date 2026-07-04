@@ -1,6 +1,6 @@
 
 
-# Dependencies of `io.spine:benchmarks:1.0.0-SNAPSHOT-010`
+# Dependencies of `io.spine:benchmarks:1.0.0-SNAPSHOT-011`
 
 ## Runtime
 ## Compile, tests, and tooling
@@ -298,14 +298,14 @@
 
 The dependencies distributed under several licenses, are used according their commercial-use-friendly license.
 
-This report was generated on **Fri Jul 03 04:23:38 WEST 2026** using 
+This report was generated on **Sat Jul 04 01:56:14 WEST 2026** using 
 [Gradle-License-Report plugin](https://github.com/jk1/Gradle-License-Report) by Evgeny Naumenko, licensed under 
 [Apache 2.0 License](https://github.com/jk1/Gradle-License-Report/blob/master/LICENSE).
 
 
 
 
-# Dependencies of `io.spine:benchmarks-jvm:1.0.0-SNAPSHOT-010`
+# Dependencies of `io.spine:benchmarks-jvm:1.0.0-SNAPSHOT-011`
 
 ## Runtime
 1.  **Group** : org.jetbrains. **Name** : annotations. **Version** : 13.0.
@@ -559,14 +559,14 @@ This report was generated on **Fri Jul 03 04:23:38 WEST 2026** using
 
 The dependencies distributed under several licenses, are used according their commercial-use-friendly license.
 
-This report was generated on **Fri Jul 03 04:17:56 WEST 2026** using 
+This report was generated on **Sun Jul 05 00:15:28 WEST 2026** using 
 [Gradle-License-Report plugin](https://github.com/jk1/Gradle-License-Report) by Evgeny Naumenko, licensed under 
 [Apache 2.0 License](https://github.com/jk1/Gradle-License-Report/blob/master/LICENSE).
 
 
 
 
-# Dependencies of `io.spine:codegen:1.0.0-SNAPSHOT-010`
+# Dependencies of `io.spine:codegen:1.0.0-SNAPSHOT-011`
 
 ## Runtime
 1.  **Group** : org.jetbrains. **Name** : annotations. **Version** : 13.0.
@@ -1058,14 +1058,14 @@ This report was generated on **Fri Jul 03 04:17:56 WEST 2026** using
 
 The dependencies distributed under several licenses, are used according their commercial-use-friendly license.
 
-This report was generated on **Fri Jul 03 04:17:56 WEST 2026** using 
+This report was generated on **Sat Jul 04 01:55:23 WEST 2026** using 
 [Gradle-License-Report plugin](https://github.com/jk1/Gradle-License-Report) by Evgeny Naumenko, licensed under 
 [Apache 2.0 License](https://github.com/jk1/Gradle-License-Report/blob/master/LICENSE).
 
 
 
 
-# Dependencies of `io.spine:elastic:1.0.0-SNAPSHOT-010`
+# Dependencies of `io.spine:elastic:1.0.0-SNAPSHOT-011`
 
 ## Runtime
 ## Compile, tests, and tooling
@@ -2303,6 +2303,6 @@ This report was generated on **Fri Jul 03 04:17:56 WEST 2026** using
 
 The dependencies distributed under several licenses, are used according their commercial-use-friendly license.
 
-This report was generated on **Fri Jul 03 04:17:56 WEST 2026** using 
+This report was generated on **Sat Jul 04 01:55:23 WEST 2026** using 
 [Gradle-License-Report plugin](https://github.com/jk1/Gradle-License-Report) by Evgeny Naumenko, licensed under 
 [Apache 2.0 License](https://github.com/jk1/Gradle-License-Report/blob/master/LICENSE).
