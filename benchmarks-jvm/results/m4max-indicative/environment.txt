@@ -1,0 +1,10 @@
+captured_at=2026-07-04T01:03:47Z
+java_version=openjdk version "17.0.14" 2025-01-21 LTS|OpenJDK Runtime Environment Corretto-17.0.14.7.1 (build 17.0.14+7-LTS)|OpenJDK 64-Bit Server VM Corretto-17.0.14.7.1 (build 17.0.14+7-LTS, mixed mode, sharing)
+java_home=/Library/Java/JavaVirtualMachines/amazon-corretto-17.jdk/Contents/Home
+os_kernel=Darwin 25.5.0 arm64
+os_product=macOS 26.5 (25F5058e)
+cpu_model=Apple M4 Max
+cpu_physical_cores=16
+cpu_logical_cores=16
+ram_bytes=137438953472
+freq_pinned=no (Apple Silicon: turbo/P-E scheduling not controllable)

@@ -1,0 +1,163 @@
+/*
+ * Copyright 2026, TeamDev. All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Redistribution and use in source and/or binary forms, with or without
+ * modification, must retain the above copyright notice and the following
+ * disclaimer.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+ * "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+ * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+ * A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+ * OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+ * SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+ * LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+ * DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+ * THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+package io.spine.elastic.benchmark.jmh
+
+import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap
+import java.util.concurrent.TimeUnit
+import kotlin.math.roundToInt
+import org.agrona.collections.Long2LongHashMap
+import org.openjdk.jmh.annotations.Benchmark
+import org.openjdk.jmh.annotations.BenchmarkMode
+import org.openjdk.jmh.annotations.Fork
+import org.openjdk.jmh.annotations.Measurement
+import org.openjdk.jmh.annotations.Mode
+import org.openjdk.jmh.annotations.OutputTimeUnit
+import org.openjdk.jmh.annotations.Param
+import org.openjdk.jmh.annotations.Scope
+import org.openjdk.jmh.annotations.Setup
+import org.openjdk.jmh.annotations.State
+import org.openjdk.jmh.annotations.Warmup
+import org.openjdk.jmh.infra.Blackhole
+
+/**
+ * Lookup cost as a function of **load factor**, for the three competitors that
+ * expose a settable load factor (fastutil, HPPC, Agrona). This is the Phase 6
+ * answer to "how does probe cost grow as the table fills toward 0.99".
+ *
+ * ### Why only these three
+ *
+ * Our SwissTable-family maps run at a **fixed** maximum load (`7/8 = 0.875`, then
+ * they grow), and `HashMap` resizes at `0.75` — neither can be *held* at an
+ * arbitrary load, so they are fixed reference points (their 1M lookup numbers come
+ * from [LongLongMatrixBenchmark]), not sweepable here. The paper structures
+ * (`FunnelLongMap`, `ElasticLongMap`) are the ones designed for ≈0.99; their
+ * high-load behavior is covered by their own probe-bound specs, not this
+ * wall-clock sweep.
+ *
+ * ### Hitting a target load on a power-of-two table
+ *
+ * A power-of-two open-addressing table can only sit at loads in `(lf_max/2, lf_max]`
+ * — capacity doubles at each boundary. To land on a *chosen* load, the capacity is
+ * pinned at `2^20` and the number of inserted entries is set to
+ * `fill = round(loadFactor · 2^20)`; each map is constructed with the maximum load
+ * factor (`0.99`) so it does not resize before reaching `fill`. Every invocation
+ * then performs the **same** `2^20` random-access lookups (cycling through the
+ * present keys), so scores are directly comparable across the load-factor axis:
+ * the only thing changing is probe-chain length.
+ */
+@State(Scope.Benchmark)
+@BenchmarkMode(Mode.AverageTime)
+@OutputTimeUnit(TimeUnit.MILLISECONDS)
+@Warmup(iterations = 5, time = 1, timeUnit = TimeUnit.SECONDS)
+@Measurement(iterations = 5, time = 1, timeUnit = TimeUnit.SECONDS)
+@Fork(3)
+open class LoadFactorBenchmark {
+
+    @Param(FASTUTIL, HPPC, AGRONA)
+    lateinit var impl: String
+
+    @Param("0.50", "0.75", "0.90", "0.95", "0.99")
+    var loadFactor: Double = 0.0
+
+    private var shuffledKeys: LongArray = LongArray(0)
+    private var fill: Int = 0
+    private lateinit var populated: LongLongCell
+
+    @Setup
+    fun setUp() {
+        fill = (loadFactor * CAPACITY).roundToInt()
+        val keys = LongArray(fill) { it.toLong() }
+        shuffledKeys = shuffledLong(keys)
+        val map = createAtMaxLoad(impl, fill)
+        for (key in keys) {
+            map.put(key, key)
+        }
+        check(map.size() == fill) { "Expected $fill entries in `$impl`, got ${map.size()}." }
+        populated = map
+    }
+
+    /** Exactly `2^20` random-access hit lookups, cycling the present keys — load-comparable. */
+    @Benchmark
+    fun lookupHit(blackhole: Blackhole) {
+        val m = populated
+        val keys = shuffledKeys
+        val n = keys.size
+        var idx = 0
+        var sink = 0L
+        repeat(CAPACITY) {
+            sink += m.get(keys[idx])
+            idx++
+            if (idx == n) {
+                idx = 0
+            }
+        }
+        blackhole.consume(sink)
+    }
+
+    private companion object {
+
+        /** The pinned table capacity; entries fill it to the target load. */
+        const val CAPACITY = 1 shl 20
+    }
+}
+
+/**
+ * A [LongLongCell] for one of the load-factor-tunable competitors, constructed to
+ * hold [fill] entries in a `2^20`-slot table without resizing (capacity pinned via
+ * the maximum load factor). Only the three tunable maps are supported.
+ */
+private fun createAtMaxLoad(impl: String, fill: Int): LongLongCell = when (impl) {
+    FASTUTIL -> object : LongLongCell {
+        private val map = Long2LongOpenHashMap(fill, MAX_LOAD_F)
+        override fun put(key: Long, value: Long) { map.put(key, value) }
+        override fun get(key: Long): Long = map.get(key)
+        override fun remove(key: Long) { map.remove(key) }
+        override fun size(): Int = map.size
+    }
+    HPPC -> object : LongLongCell {
+        private val map = com.carrotsearch.hppc.LongLongHashMap(fill, MAX_LOAD_D)
+        override fun put(key: Long, value: Long) { map.put(key, value) }
+        override fun get(key: Long): Long = map.get(key)
+        override fun remove(key: Long) { map.remove(key) }
+        override fun size(): Int = map.size()
+    }
+    AGRONA -> object : LongLongCell {
+        private val map = Long2LongHashMap(1 shl 20, MAX_LOAD_F, Long.MIN_VALUE)
+        override fun put(key: Long, value: Long) { map.put(key, value) }
+        override fun get(key: Long): Long = map.get(key)
+        override fun remove(key: Long) { map.remove(key) }
+        // Agrona's maps implement `java.util.Map`, so `size` is a Kotlin property.
+        override fun size(): Int = map.size
+    }
+    else -> throw IllegalArgumentException("Load factor is not tunable for `$impl`.")
+}
+
+/** The maximum load factor as a `float` for fastutil/Agrona constructors. */
+private const val MAX_LOAD_F = 0.99f
+
+/** The maximum load factor as a `double` for the HPPC constructor. */
+private const val MAX_LOAD_D = 0.99

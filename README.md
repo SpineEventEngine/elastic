@@ -64,8 +64,23 @@ detail.
   - Opt-in boxed `MutableMap` views: `asMutableMap()` on the boxed-value maps
     (fail-fast iteration) and on `SingleWriterSwissLongMap` (weakly consistent
     snapshot iteration).
-- **Phase 6 — planned.** Validation and release: the full benchmark matrix on
-  pinned hardware, reproducibility metadata, and Maven Central publication.
+- **Phase 6 — validation harness complete; release is human-gated.** The
+  comparative benchmark matrix versus the standard library and the specialist
+  primitive-map libraries (fastutil, HPPC, Eclipse Collections, Agrona), the
+  exact-footprint report, and the reproducibility harness are in place; see
+  [`docs/benchmarking.md`](docs/benchmarking.md). Two measured headlines:
+  - **Memory:** `LongLongMap` retains **19 B/entry** — **4.68×** less than boxed
+    `HashMap<Long, Long>` and **~1.9× less than every primitive competitor** (36
+    B/entry each); `IntIntMap` is **10 B/entry** (**7.30×** vs `HashMap`, **~1.8×**
+    vs competitors at 18 B/entry).
+  - **Distribution robustness:** on out-of-cache random lookup our `fmix64`
+    finalizer keeps `LongLongMap` flat between dense and adversarial (clustered)
+    keys, where fastutil degrades ~5× and Eclipse ~6× — so ours is the *fastest*
+    under adversarial keys.
+
+  Maven Central publication is deliberately deferred (it is irreversible and needs
+  signing keys, a Portal token, and a non-SNAPSHOT version); the runbook is
+  [`docs/publishing.md`](docs/publishing.md).
 
 ## Modules
 

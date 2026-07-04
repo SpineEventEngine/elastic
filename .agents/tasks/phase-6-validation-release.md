@@ -1,0 +1,117 @@
+# Phase 6 — Validation & release
+
+**Status: IMPLEMENTED (validation harness + docs); release is human-gated.**
+Branch `phase-6`. Green on JVM (the new benchmark module compiles and runs; the
+footprint report and JMH matrix produce results and JSON). Part of the phased
+[implementation plan](elastic-hashing-implementation-plan.md); see also
+[`docs/benchmarking.md`](../../docs/benchmarking.md) and
+[`docs/publishing.md`](../../docs/publishing.md).
+
+## Goal
+
+Publish with numbers that survive external scrutiny: the full comparative benchmark
+matrix versus the standard library and the specialist primitive-map libraries,
+memory footprint, reproducibility metadata, honest baseline-qualified positioning,
+and the Maven Central publication runbook.
+
+## What shipped
+
+### The comparative matrix (`benchmarks-jvm`, raw JMH — JVM-only)
+
+The four competitor libraries are JVM-only, so the matrix lives in the raw-JMH tier,
+never on the published `elastic` module. Verified coordinates, all on the Java 17
+toolchain: **fastutil 8.5.18**, **HPPC 0.10.0**, **Eclipse Collections 13.0.0**
+(`-api` + impl), **Agrona 2.5.0**.
+
+- `CompetitorAdapters.kt` — a `LongLongCell` / `IntIntCell` interface presenting our
+  map, boxed `HashMap`, and the four competitors behind one monomorphic type, each
+  pre-sized **in its own units** (the Phase 1 fairness rule). Handles the per-library
+  quirks: fastutil's settable `defaultReturnValue`, HPPC's fixed-0 absent value,
+  Eclipse's `void put` / `removeKey` / `java.util.Map`-free API, Agrona's mandatory
+  `missingValue` sentinel and its `java.util.Map`-implementing `size` **property**.
+- `LongLongMatrixBenchmark` / `IntIntMatrixBenchmark` — `@Param impl × size × dist`
+  over ops `lookupHit` (random-access), `lookupMiss`, `insertPresized`,
+  `insertGrowing`, `churn`. A **correctness gate in `@Setup`** (the hit-sum must equal
+  the key-sum) refuses to benchmark a miswired adapter. **No `iterate` op**: our
+  primitive-value maps expose no non-boxing traversal (DP-10 lean surface), so a fair
+  head-to-head cannot include it — the gap is a tracked follow-up.
+- `LoadFactorBenchmark` — lookup cost vs load factor `{0.50…0.99}` for the three
+  competitors with a **settable** load factor (fastutil, HPPC, Agrona). Ours (fixed
+  `7/8`) and `HashMap` (`0.75`) cannot be *held* at an arbitrary load and are fixed
+  reference points; the ≈0.99 regime belongs to the paper structures, gated by their
+  own probe-count specs. Capacity is pinned at `2^20` and the fill count chosen to hit
+  the target load; every invocation does the same `2^20` lookups, so scores are
+  load-comparable.
+- `MatrixKeys.kt` — the `DENSE` and `CLUSTERED` key sets (the latter mandated by the
+  fairness gate) and the fixed-seed shuffle. The `Int` `CLUSTERED` stride is milder
+  than the `Long` one because a hard-collision key set is not constructible in-range
+  for 32-bit keys at a million entries.
+
+### The footprint report (JOL)
+
+`FootprintReport.kt` (`main()` in the jmh source set, `./gradlew
+:benchmarks-jvm:footprintReport`) measures the exact retained heap of every map, built
+raw (no adapter wrapper), pre-sized in its own units at `n = 229_376` (the `7/8` load
+of a `2^18` table), and writes Markdown + TSV. Deterministic; the `Long→Long` figure
+reproduces the committed Phase 1 measurement exactly.
+
+### Reproducibility harness
+
+- `capture-env.sh` — JDK/OS/CPU/RAM and, critically, whether CPU frequency was pinned;
+  portable across macOS (dev) and Linux (CI).
+- `run-matrix.sh <label>` — captures the environment, runs the footprint report and
+  the authoritative JMH matrix (`@Fork 3`, `5×1s` + `5×1s`), and collects a
+  self-describing bundle under `benchmarks-jvm/results/<label>/`.
+- Seeds are fixed (seed 42) and shared across maps; documented.
+- Committed indicative bundle: `benchmarks-jvm/results/m4max-indicative/`.
+
+## Results (measured)
+
+- **Memory — decisive, and the strongest portable result.** Retained B/entry at
+  `n = 229_376`: `LongLongMap` **19** (**4.68×** smaller than `HashMap` 89, and
+  **~1.9×** smaller than the four competitors, all 36); `IntIntMap` **10** (**7.30×**
+  smaller than `HashMap` 73, **~1.8×** smaller than the competitors, all 18). Ours is
+  more compact than *even the specialist primitive libraries*, from packing
+  key+value+1 control byte at `7/8` load.
+- **Time — distribution robustness is the headline** (qualitative; absolute ms are
+  hardware-specific and deferred to a pinned run). `1M` `lookupHit`, M4 Max, indicative:
+  `OURS` is flat across `DENSE` (9.9 ms) → `CLUSTERED` (10.2 ms), while `FASTUTIL`
+  degrades ~5× (7.7 → 36 ms) and `ECLIPSE` ~6× (2.0 → 13 ms). On dense keys Eclipse's
+  weak spread wins (contiguous, cache-resident); on adversarial keys our `fmix64`
+  finalizer makes `OURS` the fastest. A dense-only view would have inverted the
+  conclusion — the fairness gate's adversarial mandate earned its keep.
+- **vs `HashMap` (the committed gate):** met — faster at scale on lookup and presized
+  insert, and far more compact, per `performance-goals.md`.
+
+## Release — human-gated (not done here)
+
+Maven Central publication is **deliberately not executed**: it is irreversible and
+needs a signing key, a Central Portal token, a claimed `io.spine` namespace, and a
+**non-SNAPSHOT** version (the project is on a `-SNAPSHOT` line). The full runbook,
+including wiring `kmp-publish` + `spinePublishing` and validating locally with
+`publishToMavenLocal`, is in [`docs/publishing.md`](../../docs/publishing.md). The
+`elastic` module currently registers no publication tasks; wiring them is the first
+release task and is safe to do + validate locally.
+
+## Decisions
+
+- **Competitors are a reference ceiling, not a success gate.** fastutil/HPPC are
+  co-fastest among classic open-addressing libs; we do not claim to beat them on raw
+  dense lookup. The committed baseline is the standard library. Differentiators:
+  memory, distribution robustness, multiplatform reach.
+- **Competitor libs confined to `benchmarks-jvm/jmh`** — benchmark-only, JVM-only,
+  never a dependency of the published module. Versions pinned inline (not the
+  `io.spine.dependency.*` catalog) as one-off measurement peers.
+- **Absolute time numbers are not committed as headline figures** — only the
+  ratios/robustness that survive the unpinned-hardware caveat. Authoritative absolute
+  numbers require a pinned-hardware `run-matrix.sh` run.
+
+## Open follow-ups
+
+- Non-boxing `forEach` on the primitive-value maps (closes the `iterate` gap; a chip
+  was spawned during this phase).
+- A pinned-hardware authoritative `run-matrix.sh` run (JVM + a Native tier), committed
+  under `benchmarks-jvm/results/<label>/`.
+- The actual Maven Central release, when a non-SNAPSHOT version and credentials exist.
+- Kotlin/KSP pin (2.3.21) no longer has a rationale (codegen is template-based); an
+  upgrade is a separate task.
