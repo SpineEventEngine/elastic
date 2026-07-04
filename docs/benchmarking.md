@@ -142,23 +142,26 @@ JOL runs in reflection mode (no agent needed); the numbers match the library's o
 
 Retained bytes per entry at `n = 229_376` (the `7/8` load of a `2^18` table), each
 map pre-sized in its own units. Measured with JOL on Apple M4 Max, Corretto 17.
+Bytes/entry are exact; ratios are computed from the retained byte totals (so a floored
+bytes/entry never inflates them).
 
 | impl | Long→Long B/entry | vs `HashMap` | Int→Int B/entry | vs `HashMap` |
 |------|------------------:|-------------:|----------------:|-------------:|
-| **`OURS`** | **19** | **4.68×** | **10** | **7.30×** |
-| `HASH_MAP` | 89 | 1.00× | 73 | 1.00× |
-| `FASTUTIL` | 36 | 2.47× | 18 | 4.06× |
-| `HPPC` | 36 | 2.47× | 18 | 4.06× |
-| `ECLIPSE` | 36 | 2.47× | 18 | 4.06× |
-| `AGRONA` | 36 | 2.47× | 18 | 4.06× |
+| **`OURS`** | **19.4** | **4.59×** | **10.3** | **7.11×** |
+| `HASH_MAP` | 89.1 | 1.00× | 73.1 | 1.00× |
+| `FASTUTIL` | 36.6 | 2.44× | 18.3 | 4.00× |
+| `HPPC` | 36.6 | 2.44× | 18.3 | 4.00× |
+| `ECLIPSE` | 36.6 | 2.44× | 18.3 | 4.00× |
+| `AGRONA` | 36.6 | 2.44× | 18.3 | 4.00× |
 
 The memory win is decisive and, notably, holds **against the specialist primitive
-libraries too**, not only the boxed baseline: `LongLongMap` (19) is ~1.9× more compact
-than the competitors (36) and `IntIntMap` (10) is ~1.8× more compact than theirs (18).
-The competitors are themselves 2.5×/4.1× more compact than boxed `HashMap`, and we go
-further still — because of load factor and layout: our maps pack keys and values plus
-one control byte per entry at `7/8` load, where the competitors carry parallel
-key/value arrays at a lower occupancy. This is the project's strongest, most portable
+libraries too**, not only the boxed baseline: `LongLongMap` (19.4) is ~1.9× more
+compact than the competitors (36.6) and `IntIntMap` (10.3) is ~1.8× more compact than
+theirs (18.3). The competitors are themselves 2.4×/4.0× more compact than boxed
+`HashMap`, and we go further still — because of load factor and layout: our maps pack
+keys and values plus one control byte per entry at `7/8` load, where the competitors
+carry parallel key/value arrays at a lower occupancy. This is the project's strongest,
+most portable
 result.
 
 ## Result: time

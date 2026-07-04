@@ -140,10 +140,10 @@ the specialists as a **reference ceiling**, not a gate. Method:
 [`benchmarking.md`](benchmarking.md).
 
 - **Memory — met decisively, against everyone.** Retained bytes/entry at
-  `n = 229_376` (JOL, each map pre-sized in its own units): `LongLongMap` **19**
-  (**4.68×** smaller than `HashMap` 89, and **~1.9×** smaller than the four
-  competitors, all **36**); `IntIntMap` **10** (**7.30×** smaller than `HashMap` 73,
-  **~1.8×** smaller than the competitors, all **18**).
+  `n = 229_376` (JOL, each map pre-sized in its own units; ratios from exact retained
+  totals): `LongLongMap` **19.4** (**4.59×** smaller than `HashMap` 89.1, and **~1.9×**
+  smaller than the four competitors, all **36.6**); `IntIntMap` **10.3** (**7.11×**
+  smaller than `HashMap` 73.1, **~1.8×** smaller than the competitors, all **18.3**).
   Our maps are more compact than the specialist primitive libraries too — they pack
   key + value + one control byte at `7/8` load where the competitors carry parallel
   arrays at a lower occupancy.

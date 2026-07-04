@@ -69,11 +69,11 @@ reproduces the committed Phase 1 measurement exactly.
 ## Results (measured)
 
 - **Memory — decisive, and the strongest portable result.** Retained B/entry at
-  `n = 229_376`: `LongLongMap` **19** (**4.68×** smaller than `HashMap` 89, and
-  **~1.9×** smaller than the four competitors, all 36); `IntIntMap` **10** (**7.30×**
-  smaller than `HashMap` 73, **~1.8×** smaller than the competitors, all 18). Ours is
-  more compact than *even the specialist primitive libraries*, from packing
-  key+value+1 control byte at `7/8` load.
+  `n = 229_376` (ratios from exact retained totals): `LongLongMap` **19.4** (**4.59×**
+  smaller than `HashMap` 89.1, and **~1.9×** smaller than the four competitors, all
+  36.6); `IntIntMap` **10.3** (**7.11×** smaller than `HashMap` 73.1, **~1.8×** smaller
+  than the competitors, all 18.3). Ours is more compact than *even the specialist
+  primitive libraries*, from packing key+value+1 control byte at `7/8` load.
 - **Time — distribution robustness is the headline** (qualitative; absolute ms are
   hardware-specific and deferred to a pinned run). `1M` `lookupHit`, M4 Max, indicative:
   `OURS` is flat across `DENSE` (9.9 ms) → `CLUSTERED` (10.2 ms), while `FASTUTIL`

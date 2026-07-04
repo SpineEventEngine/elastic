@@ -96,7 +96,7 @@ fail-fast on the single-threaded maps, weakly consistent snapshot iteration on
 Phase 6 adds the validation harness — a comparative JMH matrix and JOL footprint
 report versus the standard library and the four specialist primitive-map libraries,
 plus a reproducibility runner — and the release runbook; publication itself is
-human-gated. Measured: our maps are **4.7×/7.3×** more compact than boxed `HashMap`
+human-gated. Measured: our maps are **4.6×/7.1×** more compact than boxed `HashMap`
 (and ~1.9×/1.8× more compact than the specialist primitive libraries), and
 distribution-robust —
 flat from dense to adversarial keys where the competitors degrade ~5–6×. See

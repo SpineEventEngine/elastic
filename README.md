@@ -69,10 +69,11 @@ detail.
   primitive-map libraries (fastutil, HPPC, Eclipse Collections, Agrona), the
   exact-footprint report, and the reproducibility harness are in place; see
   [`docs/benchmarking.md`](docs/benchmarking.md). Two measured headlines:
-  - **Memory:** `LongLongMap` retains **19 B/entry** — **4.68×** less than boxed
-    `HashMap<Long, Long>` and **~1.9× less than every primitive competitor** (36
-    B/entry each); `IntIntMap` is **10 B/entry** (**7.30×** vs `HashMap`, **~1.8×**
-    vs competitors at 18 B/entry).
+  - **Memory:** `LongLongMap` retains **19.4 B/entry** — **4.59×** less than boxed
+    `HashMap<Long, Long>` (89.1) and **~1.9× less than every primitive competitor**
+    (36.6 B/entry each); `IntIntMap` is **10.3 B/entry** (**7.11×** vs `HashMap`,
+    **~1.8×** vs competitors at 18.3 B/entry). Ratios are from exact JOL retained
+    totals.
   - **Distribution robustness:** on out-of-cache random lookup our `fmix64`
     finalizer keeps `LongLongMap` flat between dense and adversarial (clustered)
     keys, where fastutil degrades ~5× and Eclipse ~6× — so ours is the *fastest*

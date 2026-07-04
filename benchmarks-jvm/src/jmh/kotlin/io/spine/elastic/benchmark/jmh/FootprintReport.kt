@@ -69,13 +69,13 @@ fun main(args: Array<String>) {
     println("Wrote ${File(outDir, "footprint.md")} and ${File(outDir, "footprint.tsv")}")
 }
 
-/** One measured cell: retained bytes and bytes-per-entry for an implementation. */
-private data class Footprint(val impl: String, val totalBytes: Long, val bytesPerEntry: Long)
+/** One measured cell: the exact retained total and the (unrounded) bytes per entry. */
+private data class Footprint(val impl: String, val totalBytes: Long, val bytesPerEntry: Double)
 
 private inline fun measure(impl: String, entries: Int, build: () -> Any): Footprint {
     val map = build()
     val total = GraphLayout.parseInstance(map).totalSize()
-    return Footprint(impl, total, total / entries)
+    return Footprint(impl, total, total.toDouble() / entries)
 }
 
 private fun buildLongLong(impl: String, n: Int): Any = when (impl) {
@@ -106,25 +106,30 @@ private fun buildIntInt(impl: String, n: Int): Any = when (impl) {
 }
 
 private fun renderMarkdown(n: Int, longLong: List<Footprint>, intInt: List<Footprint>): String {
-    val baselineLong = longLong.first { it.impl == HASH_MAP }.bytesPerEntry
-    val baselineInt = intInt.first { it.impl == HASH_MAP }.bytesPerEntry
+    val baselineLong = longLong.first { it.impl == HASH_MAP }.totalBytes
+    val baselineInt = intInt.first { it.impl == HASH_MAP }.totalBytes
     val rows = ALL_IMPLS.joinToString("\n") { impl ->
         val ll = longLong.first { it.impl == impl }
         val ii = intInt.first { it.impl == impl }
-        "| %-8s | %5d | %s | %5d | %s |".format(
-            impl, ll.bytesPerEntry, ratio(baselineLong, ll.bytesPerEntry),
-            ii.bytesPerEntry, ratio(baselineInt, ii.bytesPerEntry),
+        // Ratios are computed from the exact retained totals, not the displayed
+        // (rounded) bytes-per-entry, so they never overstate the win.
+        "| %-8s | %6.1f | %s | %6.1f | %s |".format(
+            impl, ll.bytesPerEntry, ratio(baselineLong, ll.totalBytes),
+            ii.bytesPerEntry, ratio(baselineInt, ii.totalBytes),
         )
     }
     return buildString {
         appendLine("# Retained-heap footprint (JOL), n = $n entries")
         appendLine()
         appendLine(
-            "Bytes per entry — each map pre-sized in its own units for the same entry " +
-                "count `n` (loads differ by each map's resize policy; capacity slack is " +
-                "included in the footprint).",
+            "Bytes per entry (exact) — each map pre-sized in its own units for the same " +
+                "entry count `n` (loads differ by each map's resize policy; capacity slack " +
+                "is included in the footprint).",
         )
-        appendLine("Ratio is versus the boxed `HashMap` baseline (higher = more compact).")
+        appendLine(
+            "Ratio is versus the boxed `HashMap` baseline, computed from the retained byte " +
+                "totals (higher = more compact).",
+        )
         appendLine()
         appendLine("| impl | Long→Long B/entry | vs HashMap | Int→Int B/entry | vs HashMap |")
         appendLine("|------|-------------------|-----------|-----------------|-----------|")
@@ -134,12 +139,17 @@ private fun renderMarkdown(n: Int, longLong: List<Footprint>, intInt: List<Footp
 
 private fun renderTsv(longLong: List<Footprint>, intInt: List<Footprint>): String = buildString {
     appendLine("impl\tcell\ttotalBytes\tbytesPerEntry")
-    longLong.forEach { appendLine("${it.impl}\tLongLong\t${it.totalBytes}\t${it.bytesPerEntry}") }
-    intInt.forEach { appendLine("${it.impl}\tIntInt\t${it.totalBytes}\t${it.bytesPerEntry}") }
+    longLong.forEach {
+        appendLine("${it.impl}\tLongLong\t${it.totalBytes}\t${"%.2f".format(it.bytesPerEntry)}")
+    }
+    intInt.forEach {
+        appendLine("${it.impl}\tIntInt\t${it.totalBytes}\t${"%.2f".format(it.bytesPerEntry)}")
+    }
 }
 
-private fun ratio(baseline: Long, value: Long): String =
-    if (value == 0L) "n/a" else "%.2fx".format(baseline.toDouble() / value)
+/** The compactness ratio from exact retained totals: how many times smaller than the baseline. */
+private fun ratio(baselineTotal: Long, valueTotal: Long): String =
+    if (valueTotal == 0L) "n/a" else "%.2fx".format(baselineTotal.toDouble() / valueTotal)
 
 private const val LOG2_CAPACITY = 18
 private const val LOAD_NUMERATOR = 7
