@@ -141,9 +141,10 @@ JOL runs in reflection mode (no agent needed); the numbers match the library's o
 ## Result: memory footprint
 
 Retained bytes per entry at `n = 229_376` (the `7/8` load of a `2^18` table), each
-map pre-sized in its own units. Measured with JOL on Apple M4 Max, Corretto 17.
-Bytes/entry are exact; ratios are computed from the retained byte totals (so a floored
-bytes/entry never inflates them).
+map pre-sized in its own units. Measured with JOL on Apple M4 Max, Corretto 17. The
+retained **totals** are exact; bytes/entry are derived and rounded to 0.1 for display,
+and the ratios are computed from the exact totals (so display rounding never inflates
+them).
 
 | impl | Long→Long B/entry | vs `HashMap` | Int→Int B/entry | vs `HashMap` |
 |------|------------------:|-------------:|----------------:|-------------:|

@@ -122,13 +122,14 @@ private fun renderMarkdown(n: Int, longLong: List<Footprint>, intInt: List<Footp
         appendLine("# Retained-heap footprint (JOL), n = $n entries")
         appendLine()
         appendLine(
-            "Bytes per entry (exact) — each map pre-sized in its own units for the same " +
-                "entry count `n` (loads differ by each map's resize policy; capacity slack " +
-                "is included in the footprint).",
+            "Bytes per entry (rounded to 0.1 for display) — each map pre-sized in its own " +
+                "units for the same entry count `n` (loads differ by each map's resize " +
+                "policy; capacity slack is included in the footprint).",
         )
         appendLine(
-            "Ratio is versus the boxed `HashMap` baseline, computed from the retained byte " +
-                "totals (higher = more compact).",
+            "Ratio is versus the boxed `HashMap` baseline, computed from the **exact** " +
+                "retained byte totals (higher = more compact), so display rounding never " +
+                "inflates it.",
         )
         appendLine()
         appendLine("| impl | Long→Long B/entry | vs HashMap | Int→Int B/entry | vs HashMap |")

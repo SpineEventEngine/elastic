@@ -58,7 +58,10 @@ plugins {
 }
 
 spinePublishing {
-    destinations = setOf(/* the Spine remote(s), or Central — see below */)
+    // The Spine convention (io.spine.gradle.publish.PublishingRepos) ships exactly two
+    // remote destinations: Cloud Artifact Registry and GitHub Packages. Maven Central is
+    // NOT one of them — see the section below to add it.
+    destinations = PublishingRepos.run { setOf(cloudArtifactRegistry, gitHub("elastic")) }
     customPublishing = true   // required: spinePublishing delegates KMP to kmp-publish
 }
 ```
@@ -66,33 +69,48 @@ spinePublishing {
 `kmp-publish` attaches the HTML-docs jar to the `kotlinMultiplatform` and `jvm`
 publications; `spinePublishing` fills in the POM (name, description, url, licenses,
 developers, scm) and the destination repositories. Validate with
-`publishToMavenLocal` before configuring any remote destination.
+`publishToMavenLocal` before configuring any remote destination. Publishing to the
+configured Spine remotes uses the per-repository task Gradle derives from the
+destination name, e.g. `publishAllPublicationsToCloudArtifactRegistryRepository`.
 
 ## Maven Central (Central Portal) — the irreversible step
 
+Maven Central is **not** a Spine-convention destination — `PublishingRepos` defines
+only Cloud Artifact Registry and GitHub Packages. Releasing to Central therefore
+requires wiring it explicitly first, and the exact Gradle task name follows the
+repository you configure (there is no built-in `...ToMavenCentralRepository` task).
+
 **Prerequisites (all must hold):**
 
-1. **A non-SNAPSHOT version.** Central rejects `-SNAPSHOT`. The project is currently
+1. **A configured Maven Central destination.** Add a Central Portal repository to the
+   build — either a `publishing.repositories { maven { name = "..."; url = ... } }`
+   block (its `name` determines the task) or a Central-publishing plugin such as
+   `com.vanniktech.maven.publish` (which registers its own `publishToMavenCentral`
+   task). Nothing in the current build wires this.
+2. **A non-SNAPSHOT version.** Central rejects `-SNAPSHOT`. The project is currently
    on a `1.0.0-SNAPSHOT-NNN` line; a Central release needs a real `1.0.0`-class
    version (a separate, deliberate version decision — not this phase's snapshot bump).
-2. **A claimed/verified namespace** for `io.spine` on the Central Portal
+3. **A claimed/verified namespace** for `io.spine` on the Central Portal
    (`central.sonatype.com` — the legacy OSSRH / `oss.sonatype.org` path reached
    end-of-life on 2025-06-30; new deployments use the Portal).
-3. **A Portal token** (a generated token, *not* the login password):
+4. **A Portal token** (a generated token, *not* the login password):
    `ORG_GRADLE_PROJECT_mavenCentralUsername` / `...Password`.
-4. **A PGP signing key**, published to a public keyserver, provided in memory:
+5. **A PGP signing key**, published to a public keyserver, provided in memory:
    `ORG_GRADLE_PROJECT_signingInMemoryKey` (+ `...KeyPassword`, + `...KeyId` for a
    subkey). Every artifact must carry a `.asc` signature.
-5. **A complete POM:** name, description, url, licenses, developers, scm — filled by
+6. **A complete POM:** name, description, url, licenses, developers, scm — filled by
    `spinePublishing`.
 
-**Release:**
+**Release** (once prerequisite 1 is wired — substitute your configured repository /
+plugin task name; do not assume a fixed one):
 
 ```bash
-# Build + sign all publications and stage them to the Portal. Still requires a
-# manual "release" click in the Portal UI (or use the auto-release variant, which
-# is one-way). Some plugin versions need --no-configuration-cache.
-./gradlew publishAllPublicationsToMavenCentralRepository
+# Build + sign all publications and stage them to the Portal. Still requires a manual
+# "release" click in the Portal UI (or an auto-release variant, which is one-way).
+# Some plugin versions need --no-configuration-cache.
+#   ./gradlew publishAllPublicationsTo<YourCentralRepoName>Repository
+# or, with the vanniktech plugin:
+#   ./gradlew publishToMavenCentral
 ```
 
 Then verify the full artifact set (root `.module`, every per-target jar,
@@ -106,7 +124,8 @@ Then verify the full artifact set (root `.module`, every per-target jar,
 | Wiring `kmp-publish` + `spinePublishing` in the build | safe (a build change; validate locally) |
 | Signing locally (needs the private key) | local, but **touches a secret** |
 | Claiming the namespace, generating a Portal token | one-time, needs Portal login |
-| `publish...ToMavenCentral...` | **needs secret credentials; released versions are permanent and immutable** |
+| Wiring a Maven Central destination (repository or plugin) | safe (a build change; not a default Spine destination) |
+| The configured Central-publish task (name follows your repo/plugin) | **needs secret credentials; released versions are permanent and immutable** |
 
 The last row is the human-gated action. Everything above it is reproducible without
 secrets and is what this phase delivers and validates.
