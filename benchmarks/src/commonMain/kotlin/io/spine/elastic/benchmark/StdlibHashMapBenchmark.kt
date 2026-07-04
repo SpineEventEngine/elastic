@@ -105,7 +105,9 @@ class StdlibHashMapBenchmark {
     fun iterate(blackhole: Blackhole) {
         val m = map
         var sink = 0L
-        m.forEach { (key, value) -> sink += key xor value }
+        for ((key, value) in m) {
+            sink += key xor value
+        }
         blackhole.consume(sink)
     }
 

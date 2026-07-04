@@ -139,7 +139,9 @@ class IntIntMapBenchmark {
     fun iterateBoxed(blackhole: Blackhole) {
         val m = boxed
         var sink = 0
-        m.forEach { (key, value) -> sink += key xor value }
+        for ((key, value) in m) {
+            sink += key xor value
+        }
         blackhole.consume(sink)
     }
 
