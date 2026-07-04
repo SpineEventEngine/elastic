@@ -54,13 +54,16 @@ is tracked as a follow-up.
 
 ### Load-factor sweep (`LoadFactorBenchmark`)
 
-Lookup cost as a function of load factor `{0.50, 0.75, 0.90, 0.95, 0.99}`, for the
-three competitors that expose a **settable** load factor (fastutil, HPPC, Agrona).
-Our SwissTable-family maps run at a fixed maximum load (`7/8 = 0.875`, then they
-grow) and `HashMap` resizes at `0.75`, so neither can be *held* at an arbitrary load
-— they are fixed reference points, not sweepable. The high-load (≈0.99) regime is the
-home of the paper structures (`FunnelLongMap`, `ElasticLongMap`), whose bounds are
-asserted by their own probe-count specs rather than this wall-clock sweep.
+Lookup cost as a function of load factor `{0.50, 0.75, 0.90, 0.95, 0.99}`, for the two
+competitors that can be *held* at a high load — fastutil and HPPC, whose load factor
+tunes up to 0.99. Our SwissTable-family maps run at a fixed maximum load
+(`7/8 = 0.875`, then they grow) and `HashMap` resizes at `0.75`, so neither can be
+held at an arbitrary load — they are fixed reference points, not sweepable. **Agrona
+is excluded too:** its load factor is capped at 0.9 (its constructor rejects a higher
+value), so it cannot reach the ≥0.95 points — its lookup at its own load is in the
+main matrix instead. The high-load (≈0.99) regime is the home of the paper structures
+(`FunnelLongMap`, `ElasticLongMap`), whose bounds are asserted by their own
+probe-count specs rather than this wall-clock sweep.
 
 To land on a chosen load on a power-of-two table, capacity is pinned at `2^20` and the
 entry count is `round(loadFactor · 2^20)`; every invocation then does the same `2^20`

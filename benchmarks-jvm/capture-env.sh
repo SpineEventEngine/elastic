@@ -44,8 +44,17 @@ case "$os" in
         emit "freq_pinned" "no (Apple Silicon: turbo/P-E scheduling not controllable)"
         ;;
     Linux)
-        [ -r /etc/os-release ] && emit "os_product" "$(. /etc/os-release; echo "$PRETTY_NAME")"
-        emit "cpu_model" "$(lscpu 2>/dev/null | sed -n 's/^Model name:[[:space:]]*//p' | head -1 || grep -m1 'model name' /proc/cpuinfo | cut -d: -f2- | sed 's/^ //')"
+        if [ -r /etc/os-release ]; then
+            emit "os_product" "$(. /etc/os-release; echo "$PRETTY_NAME")"
+        else
+            emit "os_product" "Linux (no /etc/os-release)"
+        fi
+        # `lscpu`/`sed` exit 0 even with no "Model name:" line, so an empty result
+        # would silently pass a naive `||`; check emptiness explicitly and fall back.
+        cpu="$(lscpu 2>/dev/null | sed -n 's/^Model name:[[:space:]]*//p' | head -1)"
+        [ -z "$cpu" ] && cpu="$(grep -m1 'model name' /proc/cpuinfo 2>/dev/null | cut -d: -f2- | sed 's/^ //')"
+        [ -z "$cpu" ] && cpu="unknown"
+        emit "cpu_model" "$cpu"
         emit "cpu_logical_cores" "$(nproc 2>/dev/null || echo '?')"
         emit "ram_bytes" "$(awk '/MemTotal/ {print $2*1024; exit}' /proc/meminfo 2>/dev/null || echo '?')"
         gov="$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null || echo unknown)"

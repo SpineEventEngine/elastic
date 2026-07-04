@@ -35,13 +35,14 @@ toolchain: **fastutil 8.5.18**, **HPPC 0.10.0**, **Eclipse Collections 13.0.0**
   the key-sum) refuses to benchmark a miswired adapter. **No `iterate` op**: our
   primitive-value maps expose no non-boxing traversal (DP-10 lean surface), so a fair
   head-to-head cannot include it — the gap is a tracked follow-up.
-- `LoadFactorBenchmark` — lookup cost vs load factor `{0.50…0.99}` for the three
-  competitors with a **settable** load factor (fastutil, HPPC, Agrona). Ours (fixed
-  `7/8`) and `HashMap` (`0.75`) cannot be *held* at an arbitrary load and are fixed
-  reference points; the ≈0.99 regime belongs to the paper structures, gated by their
-  own probe-count specs. Capacity is pinned at `2^20` and the fill count chosen to hit
-  the target load; every invocation does the same `2^20` lookups, so scores are
-  load-comparable.
+- `LoadFactorBenchmark` — lookup cost vs load factor `{0.50…0.99}` for the two
+  competitors that can be *held* at a high load (fastutil, HPPC; their LF tunes to
+  0.99). Ours (fixed `7/8`) and `HashMap` (`0.75`) cannot be held at an arbitrary load
+  and are fixed reference points; Agrona is excluded (its LF is capped at 0.9, so it
+  cannot reach the ≥0.95 points — a limitation the pre-merge smoke caught). The ≈0.99
+  regime belongs to the paper structures, gated by their own probe-count specs.
+  Capacity is pinned at `2^20` and the fill count chosen to hit the target load; every
+  invocation does the same `2^20` lookups, so scores are load-comparable.
 - `MatrixKeys.kt` — the `DENSE` and `CLUSTERED` key sets (the latter mandated by the
   fairness gate) and the fixed-seed shuffle. The `Int` `CLUSTERED` stride is milder
   than the `Long` one because a hard-collision key set is not constructible in-range

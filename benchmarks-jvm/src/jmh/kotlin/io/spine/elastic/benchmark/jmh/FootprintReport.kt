@@ -42,11 +42,13 @@ import org.openjdk.jol.info.GraphLayout
  * reported as bytes per entry and as a ratio against the boxed `HashMap` baseline.
  *
  * Each map is built raw (no adapter wrapper, so JOL measures only the map's own
- * object graph), pre-sized in its own units for the same entry count, and filled
- * with dense keys. The count `n` is the `7/8` load of a `2^18`-slot table, so our
- * SwissTable-family maps sit exactly at capacity with no power-of-two slack — a
- * realistic, equal-occupancy comparison point (the same `n` the library's own
- * `MemoryFootprintSpec` guard uses).
+ * object graph), pre-sized **in its own units** for the same entry count `n`, and
+ * filled with dense keys. `n` is the `7/8` load of a `2^18`-slot table, so our
+ * SwissTable-family maps sit exactly at capacity with no power-of-two slack; the
+ * other maps hold the same `n` entries but land at whatever load their own resize
+ * policy dictates, and that capacity slack is part of the measured footprint. This
+ * is the same-entry-count, own-units comparison — not a matched load factor — and
+ * uses the same `n` as the library's own `MemoryFootprintSpec` guard.
  *
  * Run with `./gradlew :benchmarks-jvm:footprintReport`; the Markdown + TSV land in
  * `benchmarks-jvm/build/reports/footprint/`.
@@ -117,7 +119,11 @@ private fun renderMarkdown(n: Int, longLong: List<Footprint>, intInt: List<Footp
     return buildString {
         appendLine("# Retained-heap footprint (JOL), n = $n entries")
         appendLine()
-        appendLine("Bytes per entry, each map pre-sized in its own units at equal occupancy.")
+        appendLine(
+            "Bytes per entry — each map pre-sized in its own units for the same entry " +
+                "count `n` (loads differ by each map's resize policy; capacity slack is " +
+                "included in the footprint).",
+        )
         appendLine("Ratio is versus the boxed `HashMap` baseline (higher = more compact).")
         appendLine()
         appendLine("| impl | Long→Long B/entry | vs HashMap | Int→Int B/entry | vs HashMap |")

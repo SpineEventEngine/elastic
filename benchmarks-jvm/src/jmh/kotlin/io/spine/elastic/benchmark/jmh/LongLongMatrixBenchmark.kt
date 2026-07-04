@@ -37,6 +37,7 @@ import org.openjdk.jmh.annotations.Param
 import org.openjdk.jmh.annotations.Scope
 import org.openjdk.jmh.annotations.Setup
 import org.openjdk.jmh.annotations.State
+import org.openjdk.jmh.annotations.Threads
 import org.openjdk.jmh.annotations.Warmup
 import org.openjdk.jmh.infra.Blackhole
 
@@ -64,6 +65,10 @@ import org.openjdk.jmh.infra.Blackhole
 @Warmup(iterations = 5, time = 1, timeUnit = TimeUnit.SECONDS)
 @Measurement(iterations = 5, time = 1, timeUnit = TimeUnit.SECONDS)
 @Fork(3)
+// `churn` mutates the shared `Scope.Benchmark` map, so these benchmarks are
+// single-threaded by design; pin the thread count so a CLI `-t` override cannot
+// turn them into a data race with invalid results.
+@Threads(1)
 open class LongLongMatrixBenchmark {
 
     @Param(OURS, HASH_MAP, FASTUTIL, HPPC, ECLIPSE, AGRONA)
