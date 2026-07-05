@@ -84,15 +84,23 @@ reproduces the committed Phase 1 measurement exactly.
 - **vs `HashMap` (the committed gate):** met — faster at scale on lookup and presized
   insert, and far more compact, per `performance-goals.md`.
 
-## Release — human-gated (not done here)
+## Split out to Phase 7 (authoritative benchmarks & release)
 
-Maven Central publication is **deliberately not executed**: it is irreversible and
-needs a signing key, a Central Portal token, a claimed `io.spine` namespace, and a
-**non-SNAPSHOT** version (the project is on a `-SNAPSHOT` line). The full runbook,
-including wiring `kmp-publish` + `spinePublishing` and validating locally with
-`publishToMavenLocal`, is in [`docs/publishing.md`](../../docs/publishing.md). The
-`elastic` module currently registers no publication tasks; wiring them is the first
-release task and is safe to do + validate locally.
+Two human-gated jobs were moved out of this phase so the validation work could land
+without waiting on hardware or credentials — they are separate jobs (configuring a
+pinned box, publishing) from writing the harness. See the plan's **Phase 7**.
+
+- **Authoritative pinned-hardware benchmark run** — the absolute time numbers need a
+  *pinned* Linux box (Apple Silicon cannot be pinned). `run-matrix.sh <label> <cores>`
+  has the `taskset` pinned mode; the step-by-step runbook is
+  **[issue #12](https://github.com/SpineEventEngine/elastic/issues/12)**. Memory is
+  already authoritative and needs no rerun.
+- **Maven Central publication** — deliberately not executed: irreversible, and needs a
+  signing key, a Portal token, a claimed `io.spine` namespace, a **non-SNAPSHOT**
+  version, and explicit wiring (it is not a Spine-convention destination). Runbook:
+  [`docs/publishing.md`](../../docs/publishing.md); the `elastic` module registers no
+  publication tasks yet, so wiring them (safe to validate locally with
+  `publishToMavenLocal`) is the first release task.
 
 ## Decisions
 
@@ -111,13 +119,9 @@ release task and is safe to do + validate locally.
 
 - Non-boxing `forEach` on the primitive-value maps (closes the `iterate` gap; a chip
   was spawned during this phase).
-- A pinned-hardware authoritative `run-matrix.sh` run (JVM + a Native tier), committed
-  under `benchmarks-jvm/results/<label>/`. **Tracked in
-  [issue #12](https://github.com/SpineEventEngine/elastic/issues/12)** — a step-by-step
-  runbook for configuring a pinned Linux box and handing the results back to Claude
-  Code. `run-matrix.sh` gained a `taskset`-based pinned mode for this
-  (`run-matrix.sh <label> <cores>`).
-- The actual Maven Central release, when a non-SNAPSHOT version and credentials exist
-  (postponed; runbook in [`docs/publishing.md`](../../docs/publishing.md)).
 - Kotlin/KSP pin (2.3.21) no longer has a rationale (codegen is template-based); an
   upgrade is a separate task.
+
+The two release-gated jobs — the pinned-hardware authoritative run
+([issue #12](https://github.com/SpineEventEngine/elastic/issues/12)) and Maven Central
+publication — are **Phase 7**, covered in *Split out to Phase 7* above.
