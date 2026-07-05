@@ -112,7 +112,12 @@ release task and is safe to do + validate locally.
 - Non-boxing `forEach` on the primitive-value maps (closes the `iterate` gap; a chip
   was spawned during this phase).
 - A pinned-hardware authoritative `run-matrix.sh` run (JVM + a Native tier), committed
-  under `benchmarks-jvm/results/<label>/`.
-- The actual Maven Central release, when a non-SNAPSHOT version and credentials exist.
+  under `benchmarks-jvm/results/<label>/`. **Tracked in
+  [issue #12](https://github.com/SpineEventEngine/elastic/issues/12)** — a step-by-step
+  runbook for configuring a pinned Linux box and handing the results back to Claude
+  Code. `run-matrix.sh` gained a `taskset`-based pinned mode for this
+  (`run-matrix.sh <label> <cores>`).
+- The actual Maven Central release, when a non-SNAPSHOT version and credentials exist
+  (postponed; runbook in [`docs/publishing.md`](../../docs/publishing.md)).
 - Kotlin/KSP pin (2.3.21) no longer has a rationale (codegen is template-based); an
   upgrade is a separate task.

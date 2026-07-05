@@ -110,6 +110,28 @@ The full matrix takes **a few hours** on a quiet machine. Pin CPU frequency wher
 can and keep the machine idle; `environment.txt` records what you could not control
 (on Apple Silicon, turbo and P/E scheduling are not controllable — say so).
 
+### Pinned Linux run (citable numbers)
+
+Absolute time numbers are only citable when the machine is *pinned* — a Linux box is
+the right tool (Apple Silicon exposes none of these knobs). Prep the box, then pass a
+core list as the second argument to run the single-threaded matrix under `taskset`
+(the JMH jar runs directly, so no Gradle daemon shares the cores):
+
+```bash
+sudo cpupower frequency-set -g performance                       # fix the governor
+echo 1 | sudo tee /sys/devices/system/cpu/intel_pstate/no_turbo  # Intel: turbo off
+# AMD instead: echo 0 | sudo tee /sys/devices/system/cpu/cpufreq/boost
+# best: also boot with isolcpus=<cores> so nothing else is scheduled there
+
+./benchmarks-jvm/run-matrix.sh linux-pinned 2,3   # pin to 2 cores (bench + GC/JIT)
+```
+
+`environment.txt` then records the governor, turbo state, and pinned cores, so the
+bundle proves it was pinned. Pin to **two** cores for these `@Threads(1)` benchmarks —
+one runs the measured thread, the other absorbs GC/JIT so they don't perturb it. The
+multi-threaded read-scaling / mixed-load benchmarks are deliberately excluded from the
+pinned run (they measure scaling and need all cores); run them separately, unpinned.
+
 ### A quick slice
 
 Compile the jar once, then filter with JMH's own CLI:
