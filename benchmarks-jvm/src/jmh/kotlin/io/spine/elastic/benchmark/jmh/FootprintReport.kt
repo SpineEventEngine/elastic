@@ -31,6 +31,7 @@ import io.spine.elastic.LongLongMap
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap
 import java.io.File
+import java.util.Locale
 import org.agrona.collections.Hashing
 import org.agrona.collections.Int2IntHashMap
 import org.agrona.collections.Long2LongHashMap
@@ -112,9 +113,11 @@ private fun renderMarkdown(n: Int, longLong: List<Footprint>, intInt: List<Footp
         val ll = longLong.first { it.impl == impl }
         val ii = intInt.first { it.impl == impl }
         // Ratios are computed from the exact retained totals, not the displayed
-        // (rounded) bytes-per-entry, so they never overstate the win.
+        // (rounded) bytes-per-entry, so they never overstate the win. `Locale.ROOT`
+        // keeps the '.' decimal separator on every machine (a comma locale would
+        // otherwise make the committed report non-reproducible).
         "| %-8s | %6.1f | %s | %6.1f | %s |".format(
-            impl, ll.bytesPerEntry, ratio(baselineLong, ll.totalBytes),
+            Locale.ROOT, impl, ll.bytesPerEntry, ratio(baselineLong, ll.totalBytes),
             ii.bytesPerEntry, ratio(baselineInt, ii.totalBytes),
         )
     }
@@ -141,16 +144,17 @@ private fun renderMarkdown(n: Int, longLong: List<Footprint>, intInt: List<Footp
 private fun renderTsv(longLong: List<Footprint>, intInt: List<Footprint>): String = buildString {
     appendLine("impl\tcell\ttotalBytes\tbytesPerEntry")
     longLong.forEach {
-        appendLine("${it.impl}\tLongLong\t${it.totalBytes}\t${"%.2f".format(it.bytesPerEntry)}")
+        appendLine("${it.impl}\tLongLong\t${it.totalBytes}\t${"%.2f".format(Locale.ROOT, it.bytesPerEntry)}")
     }
     intInt.forEach {
-        appendLine("${it.impl}\tIntInt\t${it.totalBytes}\t${"%.2f".format(it.bytesPerEntry)}")
+        appendLine("${it.impl}\tIntInt\t${it.totalBytes}\t${"%.2f".format(Locale.ROOT, it.bytesPerEntry)}")
     }
 }
 
 /** The compactness ratio from exact retained totals: how many times smaller than the baseline. */
 private fun ratio(baselineTotal: Long, valueTotal: Long): String =
-    if (valueTotal == 0L) "n/a" else "%.2fx".format(baselineTotal.toDouble() / valueTotal)
+    if (valueTotal == 0L) "n/a"
+    else "%.2fx".format(Locale.ROOT, baselineTotal.toDouble() / valueTotal)
 
 private const val LOG2_CAPACITY = 18
 private const val LOAD_NUMERATOR = 7
