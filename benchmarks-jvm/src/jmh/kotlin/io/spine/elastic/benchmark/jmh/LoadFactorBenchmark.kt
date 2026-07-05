@@ -100,18 +100,20 @@ open class LoadFactorBenchmark {
         shuffledKeys = shuffledLong(keys)
         val map = createAtMaxLoad(impl, fill)
         for (key in keys) {
-            map.put(key, key)
+            map.put(key, key + 1)
         }
         check(map.size() == fill) { "Expected $fill entries in `$impl`, got ${map.size()}." }
-        // Correctness gate (mirrors the matrix benchmarks): each key's value is the key,
-        // so the sum of all hit lookups must equal the sum of keys — fail fast on any
-        // mis-constructed or miswired adapter rather than measuring wrong behavior.
+        // Correctness gate (mirrors the matrix benchmarks): each key stores `key + 1`
+        // (never 0, distinct from the key), so the sum of all hit lookups must equal
+        // Σ(key + 1) — fail fast on any mis-constructed or miswired adapter rather than
+        // measuring wrong behavior.
         var hitSum = 0L
         for (key in keys) {
             hitSum += map.get(key)
         }
-        check(hitSum == keys.sum()) {
-            "Adapter `$impl` returned wrong values: hit sum $hitSum != ${keys.sum()}."
+        val expected = keys.sum() + keys.size // Σ(key + 1)
+        check(hitSum == expected) {
+            "Adapter `$impl` returned wrong values: hit sum $hitSum != $expected."
         }
         populated = map
     }

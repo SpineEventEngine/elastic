@@ -85,18 +85,19 @@ open class IntIntMatrixBenchmark {
         missKeys = intMissKeys(n, dist)
         val map = createIntInt(impl, n)
         for (key in keys) {
-            map.put(key, key)
+            map.put(key, key + 1)
         }
         check(map.size() == n) { "Expected $n entries in `$impl`, got ${map.size()}." }
-        // Correctness gate: a benchmark on a miswired adapter is worthless. Each key's
-        // value is the key, so the sum of all hit lookups must equal the sum of keys —
-        // this catches any silent get/put defect before a single number is measured.
+        // Correctness gate: a benchmark on a miswired adapter is worthless. Each key
+        // stores `key + 1` — never 0, and distinct from the key — so the sum of all hit
+        // lookups must equal Σ(key + 1). This catches a silent get/put defect, a
+        // key/value swap, or a key-0-reads-absent bug before a number is measured.
         // Widen to `Long` so a 1M-entry sum cannot overflow `Int`.
         var hitSum = 0L
         var expected = 0L
         for (key in keys) {
             hitSum += map.get(key).toLong()
-            expected += key.toLong()
+            expected += (key + 1).toLong()
         }
         check(hitSum == expected) {
             "Adapter `$impl` returned wrong values: hit sum $hitSum != $expected."
@@ -131,7 +132,7 @@ open class IntIntMatrixBenchmark {
     fun insertPresized(blackhole: Blackhole) {
         val fresh = createIntInt(impl, size)
         for (key in keys) {
-            fresh.put(key, key)
+            fresh.put(key, key + 1)
         }
         blackhole.consume(fresh)
     }
@@ -141,7 +142,7 @@ open class IntIntMatrixBenchmark {
     fun insertGrowing(blackhole: Blackhole) {
         val fresh = createIntInt(impl, 0)
         for (key in keys) {
-            fresh.put(key, key)
+            fresh.put(key, key + 1)
         }
         blackhole.consume(fresh)
     }
@@ -157,7 +158,7 @@ open class IntIntMatrixBenchmark {
         val m = populated
         for (key in shuffledKeys) {
             m.remove(key)
-            m.put(key, key)
+            m.put(key, key + 1)
         }
         blackhole.consume(m)
     }
