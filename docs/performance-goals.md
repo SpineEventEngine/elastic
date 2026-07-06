@@ -132,6 +132,35 @@ functional rather than speed-shaped):**
   entry object per iteration step, documented as interop surface, never the
   hot path.
 
+**Phase 6 — validation matrix (ours vs stdlib + the specialist primitive libraries):**
+
+The competitive matrix (`benchmarks-jvm`) measures our maps against boxed `HashMap`
+*and* the four specialist libraries (fastutil, HPPC, Eclipse Collections, Agrona) —
+the specialists as a **reference ceiling**, not a gate. Method:
+[`benchmarking.md`](benchmarking.md).
+
+- **Memory — met decisively, against everyone.** Retained bytes/entry at
+  `n = 229_376` (JOL, each map pre-sized in its own units; ratios from exact retained
+  totals): `LongLongMap` **19.4** (**4.59×** smaller than `HashMap` 89.1, and **~1.9×**
+  smaller than the four competitors, all **36.6**); `IntIntMap` **10.3** (**7.11×**
+  smaller than `HashMap` 73.1, **~1.8×** smaller than the competitors, all **18.3**).
+  Our maps are more compact than the specialist primitive libraries too — they pack
+  key + value + one control byte at `7/8` load where the competitors carry parallel
+  arrays at a lower occupancy.
+- **Distribution robustness — met, and the strongest time result.** On `1M`
+  out-of-cache random `lookupHit`, `LongLongMap` is flat from dense to clustered
+  (adversarial) keys, while fastutil degrades ~5× and Eclipse ~6× (Eclipse's weak
+  spread wins on dense, contiguous keys but collapses on strided ones). Our `fmix64`
+  finalizer makes ours the fastest under adversarial keys. Absolute ms are
+  hardware-specific and deferred to a pinned-hardware run; the *ratios* are robust.
+- **vs the specialists on raw dense lookup — as expected, not ahead.** We sit in the
+  same band as fastutil/HPPC/Agrona on dense-key lookup, not ahead of them. This was
+  never the claim; the differentiators are memory, distribution robustness, and true
+  Kotlin Multiplatform (the four competitors are JVM-only).
+- **Reproducibility.** `run-matrix.sh` bundles JDK/OS/CPU metadata (incl. whether CPU
+  frequency was pinned), the footprint report, and the JMH JSON under
+  `benchmarks-jvm/results/<label>/`. Seeds are fixed (42) and shared across maps.
+
 **Fairness gates (all phases):** equalize load factor across maps; pre-size each
 in its own units; always include an **adversarial/clustered key set**; lookup
 benchmarks must include a **random-access (shuffled) order**, not just sequential

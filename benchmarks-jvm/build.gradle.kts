@@ -24,6 +24,7 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+import io.spine.dependency.test.Jol
 import io.spine.gradle.report.license.LicenseReporter
 
 // The raw-JMH second benchmark tier: JVM-only benchmarks written against JMH's
@@ -53,9 +54,59 @@ kotlin {
     jvmToolchain(17)
 }
 
+// Competitor primitive-map libraries, benchmarked as a *reference ceiling* for the
+// Phase 6 matrix (see `docs/benchmarking.md`). These are JVM-only and benchmark-only:
+// they are on the `jmh` source set, never on the published `elastic` module. Versions
+// are pinned here (not in the `io.spine.dependency.*` catalog) because they are
+// one-off measurement peers, not project dependencies. All four run on the Java 17
+// toolchain. Verified coordinates (mid-2026):
+//   - fastutil          it.unimi.dsi:fastutil:8.5.18
+//   - HPPC              com.carrotsearch:hppc:0.10.0
+//   - Eclipse Collections org.eclipse.collections:eclipse-collections(-api):13.0.0
+//   - Agrona           org.agrona:agrona:2.5.0
+val fastutilVersion = "8.5.18"
+val hppcVersion = "0.10.0"
+val eclipseCollectionsVersion = "13.0.0"
+val agronaVersion = "2.5.0"
+
 dependencies {
     // The KMP project dependency resolves to its JVM variant here.
     jmh(project(":elastic"))
+
+    // Reference-ceiling competitors for the comparative matrix.
+    jmh("it.unimi.dsi:fastutil:$fastutilVersion")
+    jmh("com.carrotsearch:hppc:$hppcVersion")
+    jmh("org.eclipse.collections:eclipse-collections-api:$eclipseCollectionsVersion")
+    jmh("org.eclipse.collections:eclipse-collections:$eclipseCollectionsVersion")
+    jmh("org.agrona:agrona:$agronaVersion")
+
+    // JOL (Java Object Layout) for the exact retained-footprint report; see the
+    // `footprintReport` task below. Test/benchmark-scoped, never published.
+    jmh(Jol.lib)
+}
+
+// ---------------------------------------------------------------------------
+// Retained-footprint report (JOL).
+//
+// A plain `main()` in the `jmh` source set (so it shares the competitor
+// classpath) that measures the exact retained heap of every map in the matrix
+// with JOL and writes a Markdown + TSV table under `build/reports/footprint/`.
+// This is the authoritative *memory* half of the Phase 6 matrix — deterministic,
+// fast, and run with `./gradlew :benchmarks-jvm:footprintReport`. The time half
+// is the JMH benchmarks in this module.
+// ---------------------------------------------------------------------------
+val footprintReport by tasks.registering(JavaExec::class) {
+    group = "verification"
+    description = "Writes the retained-heap footprint matrix (ours vs stdlib + competitors)."
+    val jmhSourceSet = sourceSets["jmh"]
+    classpath = jmhSourceSet.runtimeClasspath
+    mainClass.set("io.spine.elastic.benchmark.jmh.FootprintReportKt")
+    argumentProviders.add(
+        CommandLineArgumentProvider {
+            val out = layout.buildDirectory.dir("reports/footprint").get().asFile
+            listOf(out.absolutePath)
+        },
+    )
 }
 
 jmh {
