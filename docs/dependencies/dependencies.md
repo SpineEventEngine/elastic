@@ -1,6 +1,6 @@
 
 
-# Dependencies of `io.spine:benchmarks:1.0.0-SNAPSHOT-010`
+# Dependencies of `io.spine:benchmarks:1.0.0-SNAPSHOT-011`
 
 ## Runtime
 ## Compile, tests, and tooling
@@ -298,14 +298,14 @@
 
 The dependencies distributed under several licenses, are used according their commercial-use-friendly license.
 
-This report was generated on **Fri Jul 03 04:23:38 WEST 2026** using 
+This report was generated on **Sat Jul 04 01:56:14 WEST 2026** using 
 [Gradle-License-Report plugin](https://github.com/jk1/Gradle-License-Report) by Evgeny Naumenko, licensed under 
 [Apache 2.0 License](https://github.com/jk1/Gradle-License-Report/blob/master/LICENSE).
 
 
 
 
-# Dependencies of `io.spine:benchmarks-jvm:1.0.0-SNAPSHOT-010`
+# Dependencies of `io.spine:benchmarks-jvm:1.0.0-SNAPSHOT-011`
 
 ## Runtime
 1.  **Group** : org.jetbrains. **Name** : annotations. **Version** : 13.0.
@@ -317,6 +317,10 @@ This report was generated on **Fri Jul 03 04:23:38 WEST 2026** using
      * **License:** [Apache-2.0](http://www.apache.org/licenses/LICENSE-2.0.txt)
 
 ## Compile, tests, and tooling
+1.  **Group** : com.carrotsearch. **Name** : hppc. **Version** : 0.10.0.
+     * **Project URL:** [https://github.com/carrotsearch/hppc](https://github.com/carrotsearch/hppc)
+     * **License:** [Apache 2](https://www.apache.org/licenses/LICENSE-2.0.txt)
+
 1.  **Group** : com.fasterxml.jackson. **Name** : jackson-bom. **Version** : 2.15.3.
      * **Project URL:** [https://github.com/FasterXML/jackson-bom](https://github.com/FasterXML/jackson-bom)
      * **License:** [Apache License, Version 2.0](http://www.apache.org/licenses/LICENSE-2.0.txt)
@@ -354,9 +358,17 @@ This report was generated on **Fri Jul 03 04:23:38 WEST 2026** using
 1.  **Group** : io.github.java-diff-utils. **Name** : java-diff-utils. **Version** : 4.12.
      * **License:** [The Apache Software License, Version 2.0](http://www.apache.org/licenses/LICENSE-2.0.txt)
 
+1.  **Group** : it.unimi.dsi. **Name** : fastutil. **Version** : 8.5.18.
+     * **Project URL:** [http://fastutil.di.unimi.it/](http://fastutil.di.unimi.it/)
+     * **License:** [Apache License, Version 2.0](http://www.apache.org/licenses/LICENSE-2.0.html)
+
 1.  **Group** : net.sf.jopt-simple. **Name** : jopt-simple. **Version** : 5.0.4.
      * **Project URL:** [http://jopt-simple.github.io/jopt-simple](http://jopt-simple.github.io/jopt-simple)
      * **License:** [The MIT License](http://www.opensource.org/licenses/mit-license.php)
+
+1.  **Group** : org.agrona. **Name** : agrona. **Version** : 2.5.0.
+     * **Project URL:** [https://github.com/aeron-io/agrona](https://github.com/aeron-io/agrona)
+     * **License:** [The Apache License, Version 2.0](https://www.apache.org/licenses/LICENSE-2.0.txt)
 
 1.  **Group** : org.apache.commons. **Name** : commons-math3. **Version** : 3.2.
      * **Project URL:** [http://commons.apache.org/proper/commons-math/](http://commons.apache.org/proper/commons-math/)
@@ -366,6 +378,16 @@ This report was generated on **Fri Jul 03 04:23:38 WEST 2026** using
      * **Project URL:** [http://github.com/FasterXML/stax2-api](http://github.com/FasterXML/stax2-api)
      * **License:** [The Apache Software License, Version 2.0](http://www.apache.org/licenses/LICENSE-2.0.txt)
      * **License:** [The BSD License](http://www.opensource.org/licenses/bsd-license.php)
+
+1.  **Group** : org.eclipse.collections. **Name** : eclipse-collections. **Version** : 13.0.0.
+     * **Project URL:** [https://github.com/eclipse/eclipse-collections/eclipse-collections](https://github.com/eclipse/eclipse-collections/eclipse-collections)
+     * **License:** [Eclipse Distribution License - v 1.0](https://www.eclipse.org/licenses/edl-v10.html)
+     * **License:** [Eclipse Public License - v 1.0](https://www.eclipse.org/legal/epl-v10.html)
+
+1.  **Group** : org.eclipse.collections. **Name** : eclipse-collections-api. **Version** : 13.0.0.
+     * **Project URL:** [https://github.com/eclipse/eclipse-collections/eclipse-collections-api](https://github.com/eclipse/eclipse-collections/eclipse-collections-api)
+     * **License:** [Eclipse Distribution License - v 1.0](https://www.eclipse.org/licenses/edl-v10.html)
+     * **License:** [Eclipse Public License - v 1.0](https://www.eclipse.org/legal/epl-v10.html)
 
 1.  **Group** : org.freemarker. **Name** : freemarker. **Version** : 2.3.32.
      * **Project URL:** [https://freemarker.apache.org/](https://freemarker.apache.org/)
@@ -551,6 +573,10 @@ This report was generated on **Fri Jul 03 04:23:38 WEST 2026** using
 1.  **Group** : org.openjdk.jmh. **Name** : jmh-generator-reflection. **Version** : 1.36.
      * **License:** [GNU General Public License (GPL), version 2, with the Classpath exception](http://openjdk.java.net/legal/gplv2+ce.html)
 
+1.  **Group** : org.openjdk.jol. **Name** : jol-core. **Version** : 0.17.
+     * **Project URL:** [http://maven.apache.org](http://maven.apache.org)
+     * **License:** [GNU General Public License (GPL), version 2, with the Classpath exception](http://openjdk.java.net/legal/gplv2+ce.html)
+
 1.  **Group** : org.ow2.asm. **Name** : asm. **Version** : 9.0.
      * **Project URL:** [http://asm.ow2.io/](http://asm.ow2.io/)
      * **License:** [BSD-3-Clause](https://asm.ow2.io/license.html)
@@ -559,14 +585,14 @@ This report was generated on **Fri Jul 03 04:23:38 WEST 2026** using
 
 The dependencies distributed under several licenses, are used according their commercial-use-friendly license.
 
-This report was generated on **Fri Jul 03 04:17:56 WEST 2026** using 
+This report was generated on **Sat Jul 04 01:55:23 WEST 2026** using 
 [Gradle-License-Report plugin](https://github.com/jk1/Gradle-License-Report) by Evgeny Naumenko, licensed under 
 [Apache 2.0 License](https://github.com/jk1/Gradle-License-Report/blob/master/LICENSE).
 
 
 
 
-# Dependencies of `io.spine:codegen:1.0.0-SNAPSHOT-010`
+# Dependencies of `io.spine:codegen:1.0.0-SNAPSHOT-011`
 
 ## Runtime
 1.  **Group** : org.jetbrains. **Name** : annotations. **Version** : 13.0.
@@ -1058,14 +1084,14 @@ This report was generated on **Fri Jul 03 04:17:56 WEST 2026** using
 
 The dependencies distributed under several licenses, are used according their commercial-use-friendly license.
 
-This report was generated on **Fri Jul 03 04:17:56 WEST 2026** using 
+This report was generated on **Sat Jul 04 01:55:23 WEST 2026** using 
 [Gradle-License-Report plugin](https://github.com/jk1/Gradle-License-Report) by Evgeny Naumenko, licensed under 
 [Apache 2.0 License](https://github.com/jk1/Gradle-License-Report/blob/master/LICENSE).
 
 
 
 
-# Dependencies of `io.spine:elastic:1.0.0-SNAPSHOT-010`
+# Dependencies of `io.spine:elastic:1.0.0-SNAPSHOT-011`
 
 ## Runtime
 ## Compile, tests, and tooling
@@ -2303,6 +2329,6 @@ This report was generated on **Fri Jul 03 04:17:56 WEST 2026** using
 
 The dependencies distributed under several licenses, are used according their commercial-use-friendly license.
 
-This report was generated on **Fri Jul 03 04:17:56 WEST 2026** using 
+This report was generated on **Sat Jul 04 01:55:23 WEST 2026** using 
 [Gradle-License-Report plugin](https://github.com/jk1/Gradle-License-Report) by Evgeny Naumenko, licensed under 
 [Apache 2.0 License](https://github.com/jk1/Gradle-License-Report/blob/master/LICENSE).

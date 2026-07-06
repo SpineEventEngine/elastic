@@ -37,8 +37,10 @@ deferred until there is demand, as the speed win is not credible there.
 - `benchmarks` — the portable tier of the benchmark harness:
   `kotlinx-benchmark` driving real JMH on the JVM and host-native runs.
 - `benchmarks-jvm` — the raw-JMH JVM tier: multi-threaded read-scaling and
-  mixed-load benchmarks that the `kotlinx-benchmark` facade cannot express,
-  and the home for `-prof gc` runs.
+  mixed-load benchmarks that the `kotlinx-benchmark` facade cannot express, the
+  Phase 6 comparative matrix versus the specialist primitive-map libraries
+  (fastutil, HPPC, Eclipse Collections, Agrona) and the JOL footprint report, and
+  the home for `-prof gc` runs.
 - `codegen` — the template-substitution generator behind the Swiss
   specialization matrix; `./gradlew :elastic:generateSwissMaps` regenerates
   the checked-in sources, and `:elastic:verifyGeneratedSwissMaps` (part of
@@ -91,6 +93,14 @@ the `codegen` module (a drift gate in `check` re-renders and byte-compares the
 checked-in sources on every build) — plus opt-in boxed `MutableMap` views:
 fail-fast on the single-threaded maps, weakly consistent snapshot iteration on
 `SingleWriterSwissLongMap` (discharging the Phase-4 phantom-null obligation).
+Phase 6 adds the validation harness — a comparative JMH matrix and JOL footprint
+report versus the standard library and the four specialist primitive-map libraries,
+plus a reproducibility runner — and the release runbook; publication itself is
+human-gated. Measured: our maps are **4.6×/7.1×** more compact than boxed `HashMap`
+(and ~1.9×/1.8× more compact than the specialist primitive libraries), and
+distribution-robust —
+flat from dense to adversarial keys where the competitors degrade ~5–6×. See
+[`benchmarking.md`](benchmarking.md) and [`publishing.md`](publishing.md).
 
 Read [`.agents/guidelines/jvm-project.md`](../.agents/guidelines/jvm-project.md)
 for the shared build stack, coding style, tests, and versioning policy that
