@@ -64,13 +64,15 @@ import org.openjdk.jmh.infra.Blackhole
  * ### Hitting a target load on a power-of-two table
  *
  * A power-of-two open-addressing table can only sit at loads in `(lf_max/2, lf_max]`
- * — capacity doubles at each boundary. To land on a *chosen* load, the capacity is
- * pinned at `2^20` and the number of inserted entries is set to
- * `fill = round(loadFactor · 2^20)`; each map is constructed with the maximum load
- * factor (`0.99`) so it does not resize before reaching `fill`. Every invocation
- * then performs the **same** `2^20` random-access lookups (cycling through the
- * present keys), so scores are directly comparable across the load-factor axis:
- * the only thing changing is probe-chain length.
+ * — capacity doubles at each boundary. So the backing table is pinned at `2^20` slots
+ * by a **constant** construction hint (`PINNED_HINT`, sized for the top load in a
+ * `2^20` table at construction factor `0.99`) that does **not** depend on the swept
+ * `loadFactor` — every point on the axis builds the *same* `2^20`-slot table. Each
+ * point then inserts `fill = round(loadFactor · 2^20)` entries (always below the
+ * table's resize threshold), so the achieved load is exactly `fill / 2^20 =
+ * loadFactor` and cannot vary with capacity. Every invocation performs the **same**
+ * `2^20` random-access lookups (cycling the present keys), so scores are directly
+ * comparable across the axis: the only thing changing is probe-chain length.
  */
 @State(Scope.Benchmark)
 @BenchmarkMode(Mode.AverageTime)
@@ -95,10 +97,12 @@ open class LoadFactorBenchmark {
 
     @Setup
     fun setUp() {
-        fill = (loadFactor * CAPACITY).roundToInt()
+        fill = (loadFactor * PINNED_CAPACITY).roundToInt()
         val keys = LongArray(fill) { it.toLong() }
         shuffledKeys = shuffledLong(keys)
-        val map = createAtMaxLoad(impl, fill)
+        // Capacity is fixed at 2^20 by a load-factor-independent hint, so the achieved
+        // load is exactly `fill / 2^20 = loadFactor`.
+        val map = createAtMaxLoad(impl)
         for (key in keys) {
             map.put(key, key + 1)
         }
@@ -126,7 +130,7 @@ open class LoadFactorBenchmark {
         val n = keys.size
         var idx = 0
         var sink = 0L
-        repeat(CAPACITY) {
+        repeat(PINNED_CAPACITY) {
             sink += m.get(keys[idx])
             idx++
             if (idx == n) {
@@ -135,30 +139,25 @@ open class LoadFactorBenchmark {
         }
         blackhole.consume(sink)
     }
-
-    private companion object {
-
-        /** The pinned table capacity; entries fill it to the target load. */
-        const val CAPACITY = 1 shl 20
-    }
 }
 
 /**
- * A [LongLongCell] for one of the high-load-capable competitors, constructed to hold
- * [fill] entries in a `2^20`-slot table without resizing (capacity pinned via the
- * maximum load factor). Only fastutil and HPPC are supported — Agrona's load factor
- * is capped at 0.9, so it cannot be held at this benchmark's high-load points.
+ * A [LongLongCell] for one of the high-load-capable competitors, whose backing table
+ * is pinned at `2^20` slots by a constant [PINNED_HINT] (expected-elements sizing at
+ * factor `0.99`) — independent of the swept load factor. Only fastutil and HPPC are
+ * supported — Agrona's load factor is capped at 0.9, so it cannot be held at this
+ * benchmark's high-load points.
  */
-private fun createAtMaxLoad(impl: String, fill: Int): LongLongCell = when (impl) {
+private fun createAtMaxLoad(impl: String): LongLongCell = when (impl) {
     FASTUTIL -> object : LongLongCell {
-        private val map = Long2LongOpenHashMap(fill, MAX_LOAD_F)
+        private val map = Long2LongOpenHashMap(PINNED_HINT, MAX_LOAD_F)
         override fun put(key: Long, value: Long) { map.put(key, value) }
         override fun get(key: Long): Long = map.get(key)
         override fun remove(key: Long) { map.remove(key) }
         override fun size(): Int = map.size
     }
     HPPC -> object : LongLongCell {
-        private val map = com.carrotsearch.hppc.LongLongHashMap(fill, MAX_LOAD_D)
+        private val map = com.carrotsearch.hppc.LongLongHashMap(PINNED_HINT, MAX_LOAD_D)
         override fun put(key: Long, value: Long) { map.put(key, value) }
         override fun get(key: Long): Long = map.get(key)
         override fun remove(key: Long) { map.remove(key) }
@@ -167,8 +166,20 @@ private fun createAtMaxLoad(impl: String, fill: Int): LongLongCell = when (impl)
     else -> throw IllegalArgumentException("Load factor is not sweepable for `$impl`.")
 }
 
+/** The pinned table capacity — the same `2^20` slots at every point on the sweep. */
+private const val PINNED_CAPACITY = 1 shl 20
+
 /** The maximum load factor as a `float` for the fastutil constructor. */
 private const val MAX_LOAD_F = 0.99f
 
 /** The maximum load factor as a `double` for the HPPC constructor. */
 private const val MAX_LOAD_D = 0.99
+
+/**
+ * The constant expected-elements hint. Both fastutil and HPPC size their table to
+ * `nextPow2(ceil(hint / loadFactor))`; `ceil(1038090 / 0.99) = 2^20`, so this hint
+ * (the top load in a `2^20` table) always yields a `2^20`-slot table — and, being a
+ * constant, the same table for every swept load factor. Every `fill ≤ PINNED_HINT`
+ * then sits below the resize threshold, so the achieved load is `fill / 2^20`.
+ */
+private val PINNED_HINT = (MAX_LOAD_D * PINNED_CAPACITY).roundToInt()
