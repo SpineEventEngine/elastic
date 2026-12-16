@@ -1,27 +1,15 @@
 /*
- * Copyright 2026, TeamDev. All rights reserved.
+ * Copyright 2026 CodeMatters, Lda.
  *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file
+ * except in compliance with the License. You may obtain a copy of the License at
  *
  * https://www.apache.org/licenses/LICENSE-2.0
  *
- * Redistribution and use in source and/or binary forms, with or without
- * modification, must retain the above copyright notice and the following
- * disclaimer.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
- * A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
- * OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
- * SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
- * LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
- * DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
- * THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
- * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
- * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+ * either express or implied. See the License for the specific language governing permissions
+ * and limitations under the License.
  */
 
 package io.spine.gradle.report.license
@@ -32,7 +20,8 @@ import com.github.jk1.license.LicenseReportPlugin
 import io.spine.dependency.local.Spine
 import io.spine.gradle.SpineTaskGroup
 import io.spine.gradle.applyPlugin
-import io.spine.gradle.getTask
+import io.spine.gradle.report.license.Paths.outputFilename
+import io.spine.gradle.report.license.Paths.relativePath
 import java.io.File
 import org.gradle.api.Project
 import org.gradle.api.Task
@@ -75,6 +64,19 @@ object LicenseReporter {
     private const val mergeTaskName = "mergeAllLicenseReports"
 
     /**
+     * The reason for opting [projectTaskName] out of the build cache.
+     *
+     * The task only re-renders already resolved dependency metadata into a small
+     * Markdown file, so recomputing it is cheaper than a cache round trip.
+     * Gradle Doctor consistently reports such tasks as
+     * [slower from cache](https://runningcode.github.io/gradle-doctor/slower-from-cache/).
+     *
+     * Up-to-date checks still apply, so an unchanged project does not re-run the task.
+     */
+    private const val cacheOptOutReason =
+        "Rendering the license report is faster than fetching and unpacking a cache entry."
+
+    /**
      * Enables the generation of the license report for a single Gradle project.
      *
      * Registers `generateLicenseReport` task, which is later picked up
@@ -82,7 +84,7 @@ object LicenseReporter {
      */
     fun generateReportIn(project: Project) {
         project.applyPlugin(LicenseReportPlugin::class.java)
-        val reportOutputDir = project.layout.buildDirectory.dir(Paths.relativePath).get().asFile
+        val reportOutputDir = project.layout.buildDirectory.dir(relativePath).get().asFile
 
         with(project.the<LicenseReportExtension>()) {
             outputDir = reportOutputDir.absolutePath
@@ -94,21 +96,22 @@ object LicenseReporter {
             )
             configurations = ALL
 
-            renderers = arrayOf(MarkdownReportRenderer(Paths.outputFilename))
+            renderers = arrayOf(MarkdownReportRenderer(outputFilename))
         }
 
         // The rendered report embeds the project's Maven coordinates — including its
         // version — in the report header (see `Template.writeHeader`). The
-        // `generateLicenseReport` task is a `@CacheableTask` that keys its up-to-date check
-        // and build-cache entry on the resolved dependencies only, not on the project version.
-        // Without the version as an explicit input, a version-only change leaves the task
-        // `UP-TO-DATE` (or restorable from the build cache), so the report keeps the previous
-        // version while `pom.xml`, produced by an always-running task, is updated. Declaring
-        // the version as an input invalidates the cached output when it changes, so the report
-        // is regenerated. The value is read lazily so it reflects the version resolved at
-        // execution time, regardless of when `project.version` is assigned during configuration.
+        // `generateLicenseReport` task keys its up-to-date check on the resolved
+        // dependencies only, not on the project version. Without the version as an explicit
+        // input, a version-only change leaves the task `UP-TO-DATE`, so the report keeps the
+        // previous version while `pom.xml`, produced by an always-running task, is updated.
+        // Declaring the version as an input invalidates the output when it changes, so the
+        // report is regenerated. The value is read lazily so it reflects the version resolved
+        // at execution time, regardless of when `project.version` is assigned
+        // during configuration.
         project.tasks.generateLicenseReport.configure {
             inputs.property("projectVersion", project.provider { project.version.toString() })
+            outputs.doNotCacheIf(cacheOptOutReason) { true }
         }
     }
 
@@ -126,10 +129,13 @@ object LicenseReporter {
             group = SpineTaskGroup.name
             description = "Merges per-project license reports into a single repository-wide report"
             val consolidationTask = this
-            val assembleTask = project.getTask<Task>("assemble")
+            val assembleTask = project.tasks.named("assemble")
             val sourceProjects: Iterable<Project> = sourceProjects(rootProject)
             sourceProjects.forEach {
-                val perProjectTask = it.getTask<Task>(projectTaskName)
+                // Obtained rather than configured lazily: in a single-project build, this
+                // action belongs to the container that holds the task, and Gradle forbids
+                // configuring a task of a container from such an action.
+                val perProjectTask = it.tasks.named(projectTaskName).get()
                 consolidationTask.dependsOn(perProjectTask)
                 perProjectTask.dependsOn(assembleTask)
             }
@@ -138,8 +144,9 @@ object LicenseReporter {
             }
             dependsOn(assembleTask)
         }
-        project.getTask<Task>("build")
-            .finalizedBy(mergeTask)
+        project.tasks.named("build").configure {
+            finalizedBy(mergeTask)
+        }
     }
 
     /**
@@ -171,7 +178,7 @@ object LicenseReporter {
         val paths = sourceProjects
             .map {
                 val buildDir = it.layout.buildDirectory.asFile.get()
-                "$buildDir/${Paths.relativePath}/${Paths.outputFilename}"
+                "$buildDir/$relativePath/$outputFilename"
             }.filter {
                 val exists = File(it).exists()
                 if (!exists) {
@@ -181,7 +188,7 @@ object LicenseReporter {
             }
         println("Merging the license reports from all projects.")
         val mergedContent = paths.joinToString("\n\n\n") { (File(it)).readText() }
-        val output = Paths.outputFile(rootProject.rootDir, Paths.outputFilename)
+        val output = Paths.outputFile(rootProject.rootDir, outputFilename)
         output.parentFile.mkdirs()
         output.writeText(mergedContent)
     }

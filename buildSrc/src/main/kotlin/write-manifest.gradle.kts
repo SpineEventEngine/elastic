@@ -1,27 +1,15 @@
 /*
- * Copyright 2026, TeamDev. All rights reserved.
+ * Copyright 2026 CodeMatters, Lda.
  *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file
+ * except in compliance with the License. You may obtain a copy of the License at
  *
  * https://www.apache.org/licenses/LICENSE-2.0
  *
- * Redistribution and use in source and/or binary forms, with or without
- * modification, must retain the above copyright notice and the following
- * disclaimer.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
- * A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
- * OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
- * SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
- * LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
- * DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
- * THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
- * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
- * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+ * either express or implied. See the License for the specific language governing permissions
+ * and limitations under the License.
  */
 
 import io.spine.gradle.SpineTaskGroup
@@ -81,7 +69,7 @@ val buildTimestampAttr = "Build-Timestamp"
 /**
  * The attributes we put into the JAR manifest.
  *
- * This map is shared between the [exposeManifestForTests] task and the action which
+ * This map is shared between the [exposeManifestForTests] task and the action that
  * customizes the [Jar] task below.
  */
 val manifestAttributes = mapOf(
@@ -92,14 +80,14 @@ val manifestAttributes = mapOf(
     "Build-OS" to buildOs(),
     IMPLEMENTATION_TITLE.toString() to implementationTitle(),
     IMPLEMENTATION_VERSION.toString() to project.version,
-    IMPLEMENTATION_VENDOR.toString() to "TeamDev",
+    IMPLEMENTATION_VENDOR.toString() to "CodeMatters, Lda.",
     "Bundle-License" to "https://www.apache.org/licenses/LICENSE-2.0.txt"
 )
 
 /**
  * Creates a manifest file in `resources` so that it is available for the tests.
  *
- * This task does the same what does the block which configures the `tasks.jar` below.
+ * This task does the same as the block that configures the `tasks.jar` below.
  * We cannot use the manifest file created by the `Jar` task because it's not visible
  * when running tests. We cannot depend on the `Jar` from `resources` because it would
  * form a circular dependency.
