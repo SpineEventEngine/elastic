@@ -1,27 +1,15 @@
 /*
- * Copyright 2026, TeamDev. All rights reserved.
+ * Copyright 2026 CodeMatters, Lda.
  *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file
+ * except in compliance with the License. You may obtain a copy of the License at
  *
  * https://www.apache.org/licenses/LICENSE-2.0
  *
- * Redistribution and use in source and/or binary forms, with or without
- * modification, must retain the above copyright notice and the following
- * disclaimer.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
- * A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
- * OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
- * SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
- * LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
- * DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
- * THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
- * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
- * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+ * either express or implied. See the License for the specific language governing permissions
+ * and limitations under the License.
  */
 
 package io.spine.gradle.testing
@@ -43,12 +31,12 @@ import org.gradle.kotlin.dsl.withType
  *
  * This method:
  *
- *  1. Resolves the standalone JaCoCo agent JAR pinned to [Jacoco.version]
- *     through a dedicated [AGENT_CONFIGURATION] configuration.
+ *  1. Resolves the standalone JaCoCo agent JAR ([Jacoco.agent]) through a
+ *     dedicated [AGENT_CONFIGURATION] configuration.
  *  2. Passes the agent JAR path and a per-module exec directory
  *     (`build/`[TESTKIT_COVERAGE_DIR]) to the test JVM as system properties.
- *     The `plugin-testlib` harness reads these and writes a `gradle.properties`
- *     into the worker's Gradle user home that adds `-javaagent:…` to the worker JVM.
+ *     The `plugin-testlib` harness reads these and attaches `-javaagent:…` to the
+ *     worker JVM.
  *  3. Wipes the exec directory at most once per build invocation, from the
  *     `doFirst` of the first `Test` task that actually executes, so stale worker
  *     coverage from a previous run does not accumulate. Two failure modes are
@@ -70,6 +58,11 @@ import org.gradle.kotlin.dsl.withType
  *     coverage. An up-to-date (non-cache) run is unaffected: the previous run's
  *     files remain on disk and the guarded `doFirst` never deletes them.
  *
+ * The method does not choose the TestKit directory of the worker builds.
+ * The `module-testing` and `kmp-module` script plugins point the `Test` tasks
+ * of a module at a shared one (see [useSharedTestKitDir]), which a harness
+ * that passes its own directory to `withTestKitDir(...)` does not use.
+ *
  * The produced `.exec` files are merged into the Kover reports by
  * [io.spine.gradle.report.coverage.KoverConfig]. The agent emits binary
  * execution data rather than an XML report because that is its only file output,
@@ -84,7 +77,7 @@ fun Project.enableTestKitCoverage() {
         isCanBeConsumed = false
         isCanBeResolved = true
     }
-    dependencies.add(agent.name, "org.jacoco:org.jacoco.agent:${Jacoco.version}:runtime")
+    dependencies.add(agent.name, Jacoco.agent)
 
     val agentPath = agent.elements.map { it.single().asFile.absolutePath }
     val execDir = layout.buildDirectory.dir(TESTKIT_COVERAGE_DIR)
@@ -150,8 +143,7 @@ private const val EXEC_DIR_PROPERTY: String =
 
 /**
  * The name of the dedicated, resolvable configuration that holds the standalone
- * JaCoCo agent JAR (`org.jacoco:org.jacoco.agent:<version>:runtime`) attached to
- * TestKit worker JVMs.
+ * JaCoCo agent JAR ([Jacoco.agent]) attached to TestKit worker JVMs.
  *
  * The configuration is hidden and non-consumable; it exists only to resolve the
  * agent JAR and to register it as an input of the `test` tasks.
