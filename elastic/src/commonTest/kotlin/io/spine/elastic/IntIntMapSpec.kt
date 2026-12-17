@@ -202,6 +202,24 @@ internal class IntIntMapSpec {
     }
 
     @Test
+    fun `visits every entry exactly once via forEach`() {
+        val map = IntIntMap()
+        val model = HashMap<Int, Int>()
+        for (key in 0 until 100) {
+            map.put(key, (key * 2).toInt())
+            model[key] = (key * 2).toInt()
+        }
+        var count = 0
+        val seen = HashMap<Int, Int>()
+        map.forEach { key, value ->
+            seen[key] = value
+            count++
+        }
+        count shouldBe model.size
+        seen shouldBe model
+    }
+
+    @Test
     fun `rejects a negative expected size`() {
         shouldThrow<IllegalArgumentException> {
             IntIntMap(expectedSize = -1)

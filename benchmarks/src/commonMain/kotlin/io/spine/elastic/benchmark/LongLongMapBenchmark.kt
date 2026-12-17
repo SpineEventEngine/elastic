@@ -50,6 +50,9 @@ import kotlinx.benchmark.Warmup
  * into a sink consumed once through the [Blackhole], so the hot path stays free of
  * the boxing a per-result `consume` would introduce — the whole point of this map.
  * `lookupHitShuffled` is the fair random-access gate (see [SwissLongMapBenchmark]).
+ * `iterate` walks every entry through the non-boxing [LongLongMap.forEach] — the
+ * traversal the boxed baseline in [StdlibHashMapBenchmark] cannot match without
+ * boxing each key and value.
  */
 @State(Scope.Benchmark)
 @BenchmarkMode(Mode.AverageTime)
@@ -112,6 +115,14 @@ class LongLongMapBenchmark {
         for (key in shuffledKeys) {
             sink += m[key]
         }
+        blackhole.consume(sink)
+    }
+
+    @Benchmark
+    fun iterate(blackhole: Blackhole) {
+        val m = map
+        var sink = 0L
+        m.forEach { key, value -> sink += key xor value }
         blackhole.consume(sink)
     }
 

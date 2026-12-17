@@ -100,6 +100,25 @@ internal class IntLongMapPropertiesSpec {
         }
     }
 
+    @Test
+    fun `forEach visits exactly the entries the model holds`() = runTest {
+        checkAll(120, Arb.list(operations(Arb.int()), 0..600)) { ops ->
+            val map = IntLongMap()
+            val model = HashMap<Int, Long>()
+            for (op in ops) {
+                applyAndCompare(op, map, model, 0L)
+            }
+            var count = 0
+            val collected = HashMap<Int, Long>()
+            map.forEach { key, value ->
+                collected[key] = value
+                count++
+            }
+            count shouldBe model.size
+            collected shouldBe model
+        }
+    }
+
     private fun applyAndCompare(
         op: Op,
         map: IntLongMap,

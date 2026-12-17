@@ -202,6 +202,24 @@ internal class IntLongMapSpec {
     }
 
     @Test
+    fun `visits every entry exactly once via forEach`() {
+        val map = IntLongMap()
+        val model = HashMap<Int, Long>()
+        for (key in 0 until 100) {
+            map.put(key, (key * 2).toLong())
+            model[key] = (key * 2).toLong()
+        }
+        var count = 0
+        val seen = HashMap<Int, Long>()
+        map.forEach { key, value ->
+            seen[key] = value
+            count++
+        }
+        count shouldBe model.size
+        seen shouldBe model
+    }
+
+    @Test
     fun `rejects a negative expected size`() {
         shouldThrow<IllegalArgumentException> {
             IntLongMap(expectedSize = -1)

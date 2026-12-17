@@ -85,7 +85,7 @@ import io.spine.elastic.internal.Swar
  *        so that holding that many entries needs no resize; defaults to empty
  * @param hasher the hash function applied to keys; defaults to [%HASHER%.Default]
  */
-@Suppress("TooManyFunctions") // The map's own API is ten functions; `asMutableMap` is the 11th.
+@Suppress("TooManyFunctions") // Ten core functions; `asMutableMap` the 11th, `forEach` the 12th.
 public class %CLASS%<V>(
     expectedSize: Int = 0,
     private val hasher: %HASHER% = %HASHER%.Default,
@@ -210,6 +210,28 @@ public class %CLASS%<V>(
      * removal of this map.
      */
     public fun asMutableMap(): MutableMap<%K%, V> = BoxedView()
+
+    /**
+     * Applies [action] to every key-value pair, in unspecified order.
+     *
+     * A cold traversal that walks the control words directly — the allocation-free
+     * scan behind [asMutableMap]'s iterator — handing each `%K%` key to [action]
+     * without boxing it (the value is already an object). The map must not be
+     * structurally modified during the walk.
+     */
+    public fun forEach(action: %K%ObjectConsumer<V>) {
+        val current = tables
+        val control = current.control
+        for (group in control.indices) {
+            var fulls = Swar.matchFull(control[group])
+            while (fulls != 0L) {
+                val slot = (group shl Swar.GROUP_SHIFT) + Swar.firstLane(fulls)
+                @Suppress("UNCHECKED_CAST") // A full slot always stores a `V`.
+                action.accept(current.keys[slot], current.valueAt(slot) as V)
+                fulls = Swar.clearLowest(fulls)
+            }
+        }
+    }
 
     /**
      * Returns the slot holding [key] in [table], or [SLOT_ABSENT] if it is not
@@ -534,4 +556,20 @@ public class %CLASS%<V>(
         private const val STRUCTURALLY_MODIFIED =
             "The map was structurally modified during iteration."
     }
+}
+
+/**
+ * A callback over the entries of [%CLASS%] that keeps the primitive key unboxed.
+ *
+ * The `Function2`-free counterpart of `(%K%, V) -> Unit`: a Kotlin function type
+ * boxes the `%K%` key on every call, whereas [accept] takes it as a primitive (the
+ * value is already an object). It is the argument of [%CLASS%.forEach]; a lambda
+ * `{ key, value -> … }` converts to it.
+ *
+ * @param V the type of mapped values, matching the map's own
+ */
+public fun interface %K%ObjectConsumer<V> {
+
+    /** Consumes one key-value pair yielded by [%CLASS%.forEach]. */
+    public fun accept(key: %K%, value: V)
 }

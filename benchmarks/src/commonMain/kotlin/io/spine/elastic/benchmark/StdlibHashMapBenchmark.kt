@@ -51,7 +51,9 @@ import kotlinx.benchmark.Warmup
  * baseline, with the map pre-sized in its own units (capacity for `size` entries
  * at the JDK load factor) as the fairness gate requires; and `insertAllGrowing` —
  * the same inserts into a default-capacity map, isolating resize/rehash cost.
- * Each result is consumed through a [Blackhole] to defeat dead-code elimination.
+ * `iterate` walks the entry set — the boxed counterpart of the primitive maps'
+ * `forEach` traversal, boxing each key and value it visits. Each result is consumed
+ * through a [Blackhole] to defeat dead-code elimination.
  */
 @State(Scope.Benchmark)
 @BenchmarkMode(Mode.AverageTime)
@@ -95,6 +97,16 @@ class StdlibHashMapBenchmark {
         var sink = 0L
         for (key in shuffledKeys) {
             sink += m[key] ?: 0L
+        }
+        blackhole.consume(sink)
+    }
+
+    @Benchmark
+    fun iterate(blackhole: Blackhole) {
+        val m = map
+        var sink = 0L
+        for ((key, value) in m) {
+            sink += key xor value
         }
         blackhole.consume(sink)
     }

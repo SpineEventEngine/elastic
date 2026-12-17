@@ -50,7 +50,10 @@ import kotlinx.benchmark.Warmup
  * steady-state insert with the map pre-sized in its own units ([SwissLongMap]'s
  * `expectedSize`); and `insertAllGrowing`, the same inserts into a default-capacity
  * map, folding in resize/rehash cost — plus `lookupMiss` (keys absent from the map,
- * exercising the stop-on-empty probe). Each result is consumed through a [Blackhole]
+ * exercising the stop-on-empty probe). `iterate` walks every entry through
+ * [SwissLongMap.forEach], which hands out the `Long` key unboxed and the value as its
+ * stored object — so it sits between the fully unboxed [LongLongMap] and the
+ * doubly-boxed [StdlibHashMapBenchmark]. Each result is consumed through a [Blackhole]
  * to defeat dead-code elimination.
  */
 @State(Scope.Benchmark)
@@ -107,6 +110,14 @@ class SwissLongMapBenchmark {
         for (key in keys) {
             sink += m[key + absentOffset] ?: 0L
         }
+        blackhole.consume(sink)
+    }
+
+    @Benchmark
+    fun iterate(blackhole: Blackhole) {
+        val m = map
+        var sink = 0L
+        m.forEach { key, value -> sink += key xor value }
         blackhole.consume(sink)
     }
 

@@ -101,6 +101,25 @@ internal class LongDoubleMapPropertiesSpec {
         }
     }
 
+    @Test
+    fun `forEach visits exactly the entries the model holds`() = runTest {
+        checkAll(120, Arb.list(operations(Arb.long()), 0..600)) { ops ->
+            val map = LongDoubleMap()
+            val model = HashMap<Long, Double>()
+            for (op in ops) {
+                applyAndCompare(op, map, model, 0.0)
+            }
+            var count = 0
+            val collected = HashMap<Long, Double>()
+            map.forEach { key, value ->
+                collected[key] = value
+                count++
+            }
+            count shouldBe model.size
+            collected shouldBe model
+        }
+    }
+
     private fun applyAndCompare(
         op: Op,
         map: LongDoubleMap,

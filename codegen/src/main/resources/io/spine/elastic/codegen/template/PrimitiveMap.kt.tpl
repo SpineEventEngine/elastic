@@ -66,7 +66,7 @@ import io.spine.elastic.internal.Swar
  * @param absentValue the value returned for an absent key; defaults to %V_ZERO_DOC%
  * @param hasher the hash function applied to keys; defaults to [%HASHER%.Default]
  */
-@Suppress("TooManyFunctions") // The map's own API is eleven functions, one over the limit.
+@Suppress("TooManyFunctions") // The map's own API is twelve functions, two over the limit.
 public class %CLASS%(
     expectedSize: Int = 0,
     public val absentValue: %V% = %V_ZERO%,
@@ -175,6 +175,29 @@ public class %CLASS%(
         tables = Tables(capacity)
         entryCount = 0
         growthLeft = Capacity.maxLoad(capacity)
+    }
+
+    /**
+     * Applies [action] to every key-value pair, in unspecified order.
+     *
+     * A cold, allocation-free traversal kept off the hot path: it walks the control
+     * words directly — the same full-lane scan a rebuild uses — and hands each `%K%`
+     * key and `%V%` value to [action] without boxing either. The map must not be
+     * structurally modified during the walk.
+     */
+    public fun forEach(action: %K%%V%Consumer) {
+        val current = tables
+        val control = current.control
+        val keys = current.keys
+        val values = current.values
+        for (group in control.indices) {
+            var fulls = Swar.matchFull(control[group])
+            while (fulls != 0L) {
+                val slot = (group shl Swar.GROUP_SHIFT) + Swar.firstLane(fulls)
+                action.accept(keys[slot], values[slot])
+                fulls = Swar.clearLowest(fulls)
+            }
+        }
     }
 
     /**
@@ -322,4 +345,18 @@ public class %CLASS%(
         /** Sentinel for "no such slot". */
         private const val SLOT_ABSENT = -1
     }
+}
+
+/**
+ * A non-boxing callback over the entries of [%CLASS%].
+ *
+ * The functional-interface counterpart of `(%K%, %V%) -> Unit` that boxes neither
+ * argument: a Kotlin function type erases to `Function2`, whose `invoke` boxes each
+ * primitive, whereas [accept] takes them as primitives. It is the argument of
+ * [%CLASS%.forEach]; a lambda `{ key, value -> … }` converts to it.
+ */
+public fun interface %K%%V%Consumer {
+
+    /** Consumes one key-value pair yielded by [%CLASS%.forEach]. */
+    public fun accept(key: %K%, value: %V%)
 }

@@ -202,6 +202,24 @@ internal class %CLASS%Spec {
     }
 
     @Test
+    fun `visits every entry exactly once via forEach`() {
+        val map = %CLASS%()
+        val model = HashMap<%K%, %V%>()
+        for (key in %K(0)% until %K(100)%) {
+            map.put(key, (key * %K(2)%).to%V%())
+            model[key] = (key * %K(2)%).to%V%()
+        }
+        var count = 0
+        val seen = HashMap<%K%, %V%>()
+        map.forEach { key, value ->
+            seen[key] = value
+            count++
+        }
+        count shouldBe model.size
+        seen shouldBe model
+    }
+
+    @Test
     fun `rejects a negative expected size`() {
         shouldThrow<IllegalArgumentException> {
             %CLASS%(expectedSize = -1)

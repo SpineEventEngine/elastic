@@ -110,6 +110,24 @@ internal class %CLASS%ViewSpec {
     }
 
     @Test
+    fun `forEach visits every entry of the map`() {
+        val map = %CLASS%<String>()
+        val model = mutableMapOf<%K%, String>()
+        for (key in %K(0)% until %K(40)%) {
+            map.put(key, "v$key")
+            model[key] = "v$key"
+        }
+        var count = 0
+        val seen = mutableMapOf<%K%, String>()
+        map.forEach { key, value ->
+            seen[key] = value
+            count++
+        }
+        count shouldBe model.size
+        seen shouldBe model
+    }
+
+    @Test
     fun `equals a standard map with the same entries including a null value`() {
         val map = %CLASS%<String?>()
         map.put(%K(1)%, "one")
