@@ -24,4 +24,4 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-extra.set("versionToPublish", "1.0.0-SNAPSHOT-012")
+extra.set("versionToPublish", "1.0.0-SNAPSHOT-013")
